@@ -546,20 +546,106 @@ $('menu').append(panel);
 let watched=null,offs=[],friends={},myCode='';
 const at=p=>fdb.ref(db,p);
 const el=(tag,text,fn)=>{const x=document.createElement(tag);x.textContent=text;if(fn){x.onclick=fn;x.style.cssText='padding:6px 10px;margin-left:6px;background:#fff;color:#1b0d4d;border-radius:3px'}return x};
+// ===== Interfaz de amigos =====
+{const e=document.createElement('style');e.textContent=`
+.am{position:absolute;inset:0;font:600 12px system-ui;color:#fff;text-align:left}
+.am button,.am input{font:inherit;color:inherit;border:0;margin:0;min-width:0;cursor:pointer}
+.am-top{position:absolute;left:3%;top:0;height:11%;display:flex;align-items:center;gap:14px;padding:0 24px 0 6px;background:#05030acc;clip-path:polygon(0 0,100% 0,94% 100%,0 100%)}
+.am-top img,.am-top i{height:82%;aspect-ratio:1;border:1px solid #fff8}
+.am-tit{position:absolute;right:10%;top:3%;font:800 15px system-ui;letter-spacing:1px}
+.am button.am-x{position:absolute;right:3%;top:1%;background:none;font-size:22px}
+.am-lat{position:absolute;left:3%;top:15%;width:17%;display:flex;flex-direction:column;gap:2px}
+.am .am-lat button{background:#0008;text-align:left;padding:7px 8px;text-transform:uppercase;font-size:11px;line-height:1.15;min-height:30px}
+.am .am-lat button.sel{background:#ffc814;color:#1a0f00;font-weight:900;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
+.am-cen{position:absolute;left:23%;right:4%;top:12%;bottom:15%;display:flex;flex-direction:column;gap:4px}
+.am-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;text-transform:uppercase}
+.am .am-cab input{background:#0009;padding:5px 8px;width:36%;cursor:text}
+.am-filas{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.am-fila{flex:none;display:flex;align-items:center;gap:6px;background:#0007;padding:2px 6px 2px 2px;min-height:36px}
+.am .am-placa{display:flex;align-items:center;gap:6px;width:36%;padding:0;text-align:left;background:linear-gradient(100deg,var(--c),#0000);height:34px;overflow:hidden}
+.am-placa img,.am-placa i{width:34px;height:34px;flex:none;display:grid;place-items:center;border:1px solid #fffa;background:#3b5bd9;font-style:normal;font-weight:900}
+.am-placa span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.15;text-shadow:0 1px 2px #000}
+.am-dato{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#d8d2e8;font-size:11px}
+.am .am-ic{width:30px;height:28px;padding:0;background:#ffffff14;font-size:14px}
+.am-pie{position:absolute;left:3%;right:4%;bottom:3%;height:9%;display:flex;align-items:center;gap:6px}
+.am .am-gris{background:#e8e8ee;color:#22202c;font-weight:900;padding:5px 10px;font-size:11px;position:relative;text-transform:uppercase}
+.am-gris b{position:absolute;right:-4px;top:-5px;background:#e8212f;color:#fff;border-radius:9px;padding:0 5px}
+.am .am-red{width:28px;height:28px;padding:0;font-size:15px}
+.am-vacio{margin:auto;text-align:center;color:#c9c3da;line-height:1.6}`;document.head.append(e)}
+panel.style.cssText='position:absolute;inset:0;z-index:50;display:none;background:radial-gradient(ellipse at 45% 35%,#5a3550 0,#2a1838 45%,#140b20 100%)';
+let vista='juego',busca='';const perfiles={};
+const guardado=()=>window.tikiWallet?tikiWallet.data:{},bloqueados=()=>guardado().bloqueados||{};
+const guarda=()=>{window.tikiWallet&&tikiWallet.save();list()};
+const nodo=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text!=null)x.textContent=text;return x};
+const boton=(cls,text,fn,titulo)=>{const b=nodo('button',cls,text);b.onclick=fn;if(titulo){b.title=titulo;b.setAttribute('aria-label',titulo)}return b};
+const foto=(f,n)=>{if(window.tikiFotoOk&&tikiFotoOk(f)){const i=nodo('img');i.alt='';i.src=f;return i}return nodo('i','',String(n).slice(0,1).toUpperCase())};
+const TONOS=['#b3172b','#1f6fd0','#8a6a0a','#2f6b4f','#6a2fb5','#c25a12'];
+const enlace=()=>`¡Juega conmigo! Mi código de amigo es ${myCode}. ${location.protocol.startsWith('http')?location.href.split('#')[0]:''}`;
+const copiar=t=>(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>alert('Copiado')).catch(()=>prompt('Copia este texto',t));
+function pide(id){ // carga el perfil publicado de cada amigo, una vez por apertura
+ if(id in perfiles)return;perfiles[id]=null;
+ tikiLeerPerfil(id).then(p=>{if(p){perfiles[id]=p;if(panel.style.display!='none')filas()}}).catch(console.error);
+}
+function fila(id,n,acciones){
+ const p=perfiles[id]||{},row=nodo('div','am-fila'),placa=boton('am-placa','',()=>tikiVerPerfil(id,n),'Ver perfil de '+n),texto=nodo('span','',(guardado().duo==id?'💞 ':'')+n);
+ const rango=window.tikiRangos&&[...tikiRangos.R].reverse().find(r=>(+p.pts||0)>=r[1]);
+ placa.style.setProperty('--c',TONOS[[...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0)%TONOS.length]);
+ texto.append(nodo('br'),nodo('small','',rango?rango[0]:'Sin rango'));placa.append(foto(p.f,n),texto);
+ const[color,txt]=ESTADOS[estadoDe(perfiles[id])],dato=nodo('span','am-dato'),est=nodo('b','',perfiles[id]===null?'…':'● '+txt);
+ est.style.color=color;dato.append(est,perfiles[id]?` · ⭐ ${+p.pts||0} XP · ${+p.e||0} escapes`:'');row.append(placa,dato,...acciones);return row;
+}
+function filas(){
+ const caja=panel.querySelector('.am-filas');if(!caja)return;
+ const vacio=t=>nodo('div','am-vacio',t),ic=(t,fn,titulo)=>boton('am-ic',t,fn,titulo),out=[];
+ const sala=code&&room&&room.s=='lobby';
+ const amigo=([id,n])=>{pide(id);return fila(id,n,[
+   ic('🎮',()=>sala?invite(id,n):alert('Crea una sala primero para invitar'),'Invitar a la sala'),
+   ic(guardado().duo==id?'💞':'🤍',()=>{guardado().duo=guardado().duo==id?null:id;guarda()},'Dúo dinámico'),
+   ic('🗑️',()=>{if(confirm(`¿Seguro que quieres eliminar a ${n} de tus amigos?`))fdb.remove(at(`amigos/${uid}/${id}`)).catch(fail)},'Eliminar'),
+   ic('⛔',()=>{if(!confirm(`¿Bloquear a ${n}?`))return;guardado().bloqueados={...bloqueados(),[id]:n};fdb.remove(at(`amigos/${uid}/${id}`)).catch(fail);guarda()},'Bloquear')])};
+ const coincide=([,n])=>String(n).toLowerCase().includes(busca.toLowerCase());
+ if(vista=='juego'||vista=='duo'){
+  const l=Object.entries(friends).filter(([id])=>!bloqueados()[id]&&(vista=='juego'||guardado().duo==id)).filter(coincide);
+  const orden={linea:0,partida:1,off:2};l.sort((a,b)=>orden[estadoDe(perfiles[a[0]])]-orden[estadoDe(perfiles[b[0]])]);
+  out.push(...l.map(amigo));
+  if(!l.length)out.push(vacio(vista=='duo'?'Aún no tienes dúo. Toca 🤍 junto a un amigo.':busca?'No hay amigos con ese nombre.':'Aún no tienes amigos. Toca «Añadir».'));
+ }else if(vista=='plataforma'){
+  out.push(vacio('Invita a tus contactos con los botones de abajo y compárteles tu código.'));
+ }else if(vista=='anadir'){
+  const v=vacio('Tu código de amigo');v.append(nodo('br'),Object.assign(nodo('b','',myCode),{style:'font-size:28px;letter-spacing:4px'}),nodo('br'),
+   boton('am-gris','Copiar código',()=>copiar(myCode)),' ',boton('am-gris','Agregar con un código',add));out.push(v);
+ }else if(vista=='solicitudes'){
+  const l=Object.entries(solicitudes).filter(([id])=>!bloqueados()[id]);
+  for(const[id,v]of l){pide(id);out.push(fila(id,v.n,[ic('✔️',()=>aceptar(id,v.n),'Aceptar'),ic('✖️',()=>fdb.remove(at(`inv/${uid}/${id}`)).catch(fail),'Rechazar')]))}
+  if(!l.length)out.push(vacio('No tienes solicitudes pendientes.'));
+ }else{
+  const l=Object.entries(bloqueados());
+  for(const[id,n]of l)out.push(fila(id,n,[boton('am-gris','Desbloquear',()=>{const b={...bloqueados()};delete b[id];guardado().bloqueados=b;guarda()})]));
+  if(!l.length)out.push(vacio('No has bloqueado a nadie.'));
+ }
+ const y=caja.scrollTop;caja.replaceChildren(...out);caja.scrollTop=y;
+}
 function list(){
- panel.replaceChildren(el('b',`Tu código de amigo: ${myCode}`));
- const top=el('div','');top.append(el('button','Agregar amigo',add),el('button','Cerrar',()=>panel.style.display='none'));panel.append(top);
- const pend=Object.entries(solicitudes);
- panel.append(el('b',`📩 Solicitudes pendientes (${pend.length})`));
- if(!pend.length)panel.append(el('span','No tienes solicitudes pendientes.'));
- for(const[from,v]of pend){const row=el('div',v.n);
-  row.append(el('button','Aceptar',()=>aceptar(from,v.n)),el('button','Rechazar',()=>fdb.remove(at(`inv/${uid}/${from}`)).catch(fail)));panel.append(row)}
- panel.append(el('b','👥 Mis amigos'));
- const all=Object.entries(friends);if(!all.length)panel.append(el('span','Aún no tienes amigos agregados.'));
- for(const[id,n]of all){const row=el('div',n);
-  if(code&&room&&room.s=='lobby')row.append(el('button','Invitar',()=>invite(id,n)));
-  row.append(el('button','Ver perfil',()=>tikiVerPerfil(id,n)));
-  row.append(el('button','Quitar',()=>{if(confirm(`¿Seguro que quieres eliminar a ${n} de tus amigos?`))fdb.remove(at(`amigos/${uid}/${id}`)).catch(fail)}));panel.append(row)}
+ const antes=document.activeElement,escribia=antes&&antes.matches('.am input');
+ const raiz=nodo('div','am'),top=nodo('div','am-top'),lat=nodo('div','am-lat'),cen=nodo('div','am-cen'),cab=nodo('div','am-cab'),pie=nodo('div','am-pie');
+ top.append(foto(window.tikiMiFoto&&tikiMiFoto(),window.tikiName||'Tú'),nodo('b','',window.tikiName||'Tú'),nodo('span','',`🍪 ${guardado().galletas||0}`));
+ const titulos={juego:'Amigos del juego',duo:'Dúo dinámico',plataforma:'Amigos de plataforma',anadir:'Añadir'};
+ for(const[k,t]of Object.entries(titulos))lat.append(boton(vista==k?'sel':'',t,()=>{vista=k;list()}));
+ const total=Object.keys(friends).filter(id=>!bloqueados()[id]).length;
+ cab.append(nodo('span','',vista=='juego'?`Amigos del juego ${total}`:titulos[vista]||(vista=='solicitudes'?'Solicitudes':'Lista de bloqueados')));
+ const q=nodo('input');q.placeholder='Buscar amigo 🔍';q.value=busca;q.setAttribute('aria-label','Buscar amigo');q.oninput=()=>{busca=q.value;filas()};
+ if(vista=='juego')cab.append(q);
+ cen.append(cab,nodo('div','am-filas'));
+ const n=Object.keys(solicitudes).filter(id=>!bloqueados()[id]).length,sol=boton('am-gris','👤 Solicitudes',()=>{vista='solicitudes';list()});
+ if(n)sol.append(nodo('b','',n));
+ const red=(t,color,fn,titulo)=>{const b=boton('am-red',t,fn,titulo);b.style.background=color;return b};
+ pie.append(boton('am-gris','🚫 Lista de bloqueados',()=>{vista='bloqueados';list()}),sol,Object.assign(nodo('span','','Juega con tus amigos'),{style:'margin-left:auto'}),
+  red('🔗','#4a86d8',()=>copiar(enlace()),'Copiar invitación'),
+  red('💬','#22c55e',()=>window.open('https://wa.me/?text='+encodeURIComponent(enlace()),'_blank','noopener'),'WhatsApp'),
+  red('📤','#f59222',()=>navigator.share?navigator.share({text:enlace()}).catch(()=>{}):copiar(enlace()),'Compartir'));
+ raiz.append(top,nodo('div','am-tit','AMIGOS'),boton('am-x','✕',()=>panel.style.display='none','Cerrar'),lat,cen,pie);
+ panel.replaceChildren(raiz);filas();
+ if(escribia){const i=panel.querySelector('.am input');i&&i.focus()}
 }
 // Las solicitudes viajan por el mismo buzón que las invitaciones (inv/destino/remitente)
 const aviso=(id,t)=>fdb.set(at(`inv/${id}/${uid}`),{t,c:'',n:window.tikiName||'Jugador'});
@@ -579,10 +665,33 @@ function invite(id,n){
   .then(()=>{panel.style.display='none'}).catch(fail);
 }
 window.tikiLeerPerfil=async id=>(await fdb.get(at(`usuarios/${id}/p`))).val();
-let publicado='';
-setInterval(()=>{if(!watched||!window.tikiDatosPerfil)return;const d=tikiDatosPerfil(),j=watched+JSON.stringify(d);
- if(j!=publicado){publicado=j;fdb.set(at(`usuarios/${watched}/p`),d).catch(e=>console.error(e))}},3000);
-bF.onclick=()=>{if(!watched)return say('Primero toca «Entrar con Google»');list();panel.style.display='flex'};
+// estado: se publica junto al perfil; si el latido se atrasa, el jugador cuenta como offline
+let publicado='',latido=0,desfase=0,conectado=null,offEstado=[];
+const miEstado=()=>document.hidden?'off':on?'partida':'linea';
+const estadoDe=p=>!p||!p.t||Date.now()+desfase-p.t>90000?'off':p.s=='partida'||p.s=='linea'?p.s:'off';
+const ESTADOS={linea:['#3ddc5a','En línea'],partida:['#ffb020','En partida'],off:['#8b8798','Offline']};
+window.tikiEstado=p=>ESTADOS[estadoDe(p)];
+function publica(){
+ if(!watched||!window.tikiDatosPerfil)return;
+ const d=tikiDatosPerfil(),e=miEstado(),j=watched+e+JSON.stringify(d);
+ if(j==publicado&&Date.now()-latido<30000)return;
+ publicado=j;latido=Date.now();fdb.set(at(`usuarios/${watched}/p`),{...d,s:e,t:fdb.serverTimestamp()}).catch(x=>console.error(x));
+}
+setInterval(()=>{
+ if(watched!==conectado){ // cuenta nueva: preparar el aviso de desconexión
+  offEstado.forEach(f=>f());offEstado=[];conectado=watched;publicado='';
+  if(watched){const id=watched;
+   offEstado=[fdb.onValue(at('.info/serverTimeOffset'),x=>desfase=x.val()||0),
+    fdb.onValue(at('.info/connected'),x=>{if(x.val()){fdb.onDisconnect(at(`usuarios/${id}/p/s`)).set('off').catch(console.error);publicado=''}})];
+  }
+ }
+ publica();
+},2000);
+document.addEventListener('visibilitychange',publica);
+// con la lista abierta, refrescar el estado de los amigos
+setInterval(()=>{if(panel.style.display=='none')return;
+ for(const id in friends)tikiLeerPerfil(id).then(p=>{if(p&&JSON.stringify(p)!=JSON.stringify(perfiles[id])){perfiles[id]=p}filas()}).catch(console.error)},8000);
+bF.onclick=()=>{if(!watched)return say('Primero toca «Entrar con Google»');for(const k in perfiles)delete perfiles[k];vista=Object.keys(solicitudes).length&&!bI.hidden?'solicitudes':'juego';busca='';panel.style.display='block';list()};
 setInterval(async()=>{
  let id=null;try{await connect();id=uid}catch(e){}
  if(id==watched)return;
@@ -1973,18 +2082,31 @@ archivo.onchange=()=>{const f=archivo.files[0];archivo.value='';if(!f)return;con
  img.onerror=()=>alert('No se pudo abrir esa imagen');img.src=url};
 window.tikiDatosPerfil=()=>{const d=datos();return{f:miFoto()||'',pts:d.s1||0,e:Object.values(d.wins||{}).reduce((a,b)=>a+b,0),c:color,a:[...acc],v:vitrina()}};
 // perfil de un amigo (sus datos se validan antes de mostrarlos)
-const otro=document.createElement('div');otro.className='pf';otro.style.cssText=panel.style.cssText;otro.style.zIndex=67;$('menu').append(otro);
+const otro=document.createElement('div');otro.style.cssText='position:absolute;inset:0;z-index:67;display:none;color:#fff;font-family:system-ui;background:radial-gradient(ellipse at 40% 50%,#6a3a58 0,#2a1838 50%,#120a1d 100%)';$('menu').append(otro);
 window.tikiVerPerfil=async(id,nombre)=>{
  let q;try{q=await tikiLeerPerfil(id)}catch(e){console.error(e);return alert('No se pudo cargar su perfil')}
  if(!q)return alert('Este jugador aún no ha publicado su perfil. Debe abrir la versión nueva e iniciar sesión.');
  const{LOGO,R}=tikiRangos,pts=+q.pts||0,r=[...R].reverse().find(r=>pts>=r[1]),validas=[...[...$('accs').children].map(b=>b.dataset.n),...R.map(r=>'Camisa '+r[0]),...(window.tikiTonos||[])],
   lista=l=>Object.values(l||{}).filter(x=>validas.includes(x));
- otro.innerHTML=`<button data-x style="position:absolute;left:3%;top:4%;color:#19f0d0;font-size:22px;background:none">❮</button><b style="position:absolute;left:19%;top:4%;font:italic 900 18px system-ui">PERFIL DE JUGADOR</b>
- <div class="col" style="top:16%"><div style="display:flex;align-items:center;gap:10px;background:#ffffff14;padding:6px">${fotoOk(q.f)?`<img alt="" src="${q.f}" style="width:56px;height:56px">`:''}<b data-n style="font-size:16px"></b></div>
- <div style="display:flex;align-items:center;justify-content:center;gap:12px;background:#ffffff12;font-size:12px">${r?`<img alt="" src="${LOGO[r[0]]}" style="height:54px">`:''}<div><b style="font-size:17px">${pts} XP</b><br>${r?r[0]:'Sin rango'}<br>Escapes: ${+q.e||0}</div></div>
- <div class="grid">${[0,1,2,3].map(i=>{const x=(q.v||{})[i];return`<button>${validas.includes(x)?`<canvas data-v="${x}" width="160" height="160"></canvas><small class="n">${tikiEtiqueta(x)}</small>`:'Vacío'}</button>`}).join('')}</div></div>
- <canvas data-yo width="300" height="340" style="position:absolute;right:2%;bottom:3%;width:38%;height:86%;object-fit:contain"></canvas>`;
+ const caja=(t,v)=>`<div style="background:#ffffff14;padding:5px;text-align:center">${t}<br><b style="font-size:16px">${v}</b></div>`;
+ const vitr=[0,1,2,3].map(i=>{const x=(q.v||{})[i];return`<div style="background:#0007;min-height:0;display:flex;flex-direction:column;align-items:center">${validas.includes(x)?`<canvas data-v="${x}" width="160" height="160" style="width:100%;height:44px;object-fit:contain"></canvas><small style="font-size:9px">${tikiEtiqueta(x)}</small>`:'<span style="margin:auto;opacity:.6">Vacío</span>'}</div>`}).join('');
+ const tab=(k,t)=>`<button data-tab="${k}" style="border:0;text-align:left;padding:8px;text-transform:uppercase;font:800 11px system-ui;color:#fff;background:#0008">${t}</button>`;
+ otro.innerHTML=`<b style="position:absolute;right:10%;top:4%;font:800 15px system-ui">PERFIL</b><button data-x aria-label="Cerrar" style="position:absolute;right:3%;top:2%;color:#fff;font-size:22px;background:none;border:0">✕</button>
+ <div style="position:absolute;left:3%;top:15%;width:16%;display:flex;flex-direction:column;gap:2px">${tab('galeria','Galería')}${tab('resumen','Resumen')}${tab('armas','Armas')}</div>
+ <div style="position:absolute;left:21%;width:40%;bottom:7%;height:11%;border-radius:50%;background:radial-gradient(ellipse,#8f7cff66,#0000 70%);border:1px solid #fff3"></div>
+ <canvas data-yo width="300" height="340" style="position:absolute;left:21%;width:40%;bottom:10%;height:80%;object-fit:contain"></canvas>
+ <div style="position:absolute;right:3%;top:15%;bottom:4%;width:33%;display:flex;flex-direction:column;gap:5px;overflow:auto;font-size:11px">
+  <div style="flex:none;display:flex;align-items:center;gap:8px;background:linear-gradient(100deg,#ffc814 24%,#eee 24%);color:#111;padding:6px">${fotoOk(q.f)?`<img alt="" src="${q.f}" style="width:44px;height:44px">`:''}<div style="margin-left:6px"><b data-n style="font-size:15px"></b><br>${r?r[0]:'Sin rango'} · <b data-est></b></div></div>
+  <div data-panel="resumen" style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px">${caja('XP',pts)}${caja('Escapes',+q.e||0)}${caja('Rango',r?`<img alt="${r[0]}" src="${LOGO[r[0]]}" style="height:28px">`:'—')}</div>
+  <div data-panel="galeria" style="flex:1;min-height:60px;display:grid;grid-template-columns:repeat(2,1fr);gap:3px">${vitr}</div>
+  <div data-panel="armas" style="display:none;background:#0007;padding:8px;text-align:center">${lista(q.a).filter(x=>/katana/i.test(x)).join(', ')||'Sin armas puestas'}</div>
+ </div>`;
+ const abre=k=>{otro.querySelectorAll('[data-tab]').forEach(b=>{const on=b.dataset.tab==k;b.style.background=on?'#ffc814':'#0008';b.style.color=on?'#1a0f00':'#fff'});
+  otro.querySelector('[data-panel=galeria]').style.display=k=='armas'?'none':'grid';otro.querySelector('[data-panel=armas]').style.display=k=='armas'?'block':'none';
+  otro.querySelector('[data-panel=resumen]').style.display=k=='armas'?'none':'grid';otro.querySelector('[data-panel=galeria]').style.order=k=='galeria'?0:1};
+ otro.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>abre(b.dataset.tab));abre('galeria');
  otro.querySelector('[data-n]').textContent=String(nombre).slice(0,20);
+ {const[color,txt]=window.tikiEstado?tikiEstado(q):['','Offline'],e=otro.querySelector('[data-est]');e.textContent='● '+txt;e.style.color=color=='#3ddc5a'?'#0a7d22':color=='#ffb020'?'#9a5b00':'#555'}
  otro.querySelectorAll('[data-v]').forEach(c=>dibuja(c,c.dataset.v));
  // con la armadura samurái, el personaje sale desde el piso al abrir el perfil
  const lienzo=otro.querySelector('[data-yo]'),c=lienzo.getContext('2d'),ropa=lista(q.a),tono=/^#[0-9a-f]{6}$/i.test(q.c)?q.c:'#ffffff',t0=performance.now();
@@ -2859,6 +2981,99 @@ lista.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b==
 $('rulVer').onclick=()=>play();
 const girar=(n,costo)=>{if(!tikiGiroDragon(n,costo,box.querySelector('.e'))){$('rulPie').textContent='No tienes suficientes galletas';setTimeout(()=>$('rulPie').textContent=PIE,2000)}};
 $('rul1').onclick=()=>girar(1,10);$('rul10').onclick=()=>girar(10,100);
+})();
+</script>
+<script>
+// ===== Lobby de verano (distribución estilo battle royale) =====
+(()=>{
+const menu=$('menu'),play=$('play'),L='#menu[data-tab=lobby]';
+// --- Escenario de verano dibujado en SVG ---
+const palma=(x,y,e,v)=>`<g transform="translate(${x} ${y}) scale(${e*v} ${e})"><path d="M-9 0Q-4-80 22-150L34-147Q12-75 11 0Z" fill="#9a6535"/><path d="M-6-30h16M-2-60h17M5-90h17M13-120h17" stroke="#6d4326" stroke-width="4"/>`+
+ ['Q-30-190-85-140Q-30-170 28-148','Q-5-215-60-205Q-5-195 28-148','Q45-220 85-200Q50-195 28-148','Q90-190 110-135Q70-170 28-148','Q-45-150-55-100Q-15-140 28-148','Q85-140 75-95Q60-135 28-148'].map((d,k)=>`<path d="M28-148${d}Z" fill="${k%2?'#2f9e44':'#46c255'}"/>`).join('')+
+ '<circle cx="21" cy="-141" r="9" fill="#6b3f1d"/><circle cx="37" cy="-139" r="9" fill="#7d4b23"/></g>';
+const nube=(x,y,e)=>`<g transform="translate(${x} ${y}) scale(${e})" fill="#fff" opacity=".92"><ellipse rx="42" ry="17"/><circle cx="-12" cy="-12" r="19"/><circle cx="16" cy="-9" r="15"/></g>`;
+const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 915 412" preserveAspectRatio="xMidYMax slice">
+<defs><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1784e0"/><stop offset=".45" stop-color="#6fd0f7"/><stop offset=".68" stop-color="#ffe7a8"/></linearGradient>
+<linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0a7fc2"/><stop offset="1" stop-color="#35d6cf"/></linearGradient>
+<linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe09a"/><stop offset="1" stop-color="#e9a94f"/></linearGradient></defs>
+<rect width="915" height="412" fill="url(#c)"/>
+<circle cx="640" cy="105" r="64" fill="#fff3a0" opacity=".45"/><circle cx="640" cy="105" r="42" fill="#ffd93b"/>
+${nube(250,100,1)}${nube(510,70,.7)}${nube(800,150,.8)}
+<path d="M540 232Q610 150 660 190Q700 170 760 232Z" fill="#3c9d6a"/>
+<rect y="228" width="915" height="80" fill="url(#m)"/>
+<path d="M40 248h70M210 262h90M430 244h60M560 268h100M760 250h70" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+<g transform="translate(455 238)"><path d="M-30 0H30L18 13H-20Z" fill="#d7263d"/><path d="M0-52V0H28Z" fill="#fff"/><path d="M-3-40V-2H-24Z" fill="#ffd93b"/></g>
+<path d="M0 292Q150 272 300 296T620 288T915 292V412H0Z" fill="#fff"/>
+<path d="M0 300Q150 282 300 304T620 296T915 300V412H0Z" fill="url(#a)"/>
+${palma(215,305,1,1)}${palma(120,300,.7,-1)}${palma(850,308,1.2,-1)}
+<g transform="translate(300 312)"><rect x="-22" y="-92" width="44" height="92" rx="10" fill="#8a5a34"/><rect x="-32" y="-60" width="64" height="10" rx="5" fill="#6d4326"/><path d="M-16-72h12v10h-12zM4-72h12v10H4z" fill="#ffd93b"/><path d="M-14-42h28v16h-28z" fill="#3a2113"/><path d="M-10-42v6M0-42v6M10-42v6" stroke="#fff" stroke-width="4"/><path d="M-20-92L-26-118L-8-100L0-124L8-100L26-118L20-92Z" fill="#46c255"/></g>
+<g transform="translate(680 312)"><path d="M0 0L14-90" stroke="#fff" stroke-width="5"/><path d="M-42-84Q8-150 70-76Z" fill="#ff5d5d"/><path d="M-4-108Q12-122 14-90L-12-86ZM14-90Q30-118 44-103L42-80Z" fill="#fff"/></g>
+<g transform="translate(262 330)"><circle r="17" fill="#fff"/><path d="M0 0L-17 0A17 17 0 0 1-8-15ZM0 0L8-15A17 17 0 0 1 17 0Z" fill="#ff5d5d"/><path d="M0 0L9 15A17 17 0 0 1-9 15Z" fill="#1f8fe0"/></g>
+<g transform="translate(625 345)" fill="#f2bd62" stroke="#c98a35" stroke-width="2"><path d="M-30 0V-22H-20V-36H-8V-22H8V-36H20V-22H30V0Z"/></g>
+<path d="M335 372l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#ff7a45"/>
+</svg>`;
+const css=document.createElement('style');css.textContent=`
+${L}{background:#e9a94f url("data:image/svg+xml,${encodeURIComponent(svg)}") center bottom/cover no-repeat!important}
+${L}::before{display:none}
+${L} #stage{bottom:30px!important;height:76%!important}${L} #stage::before{background:radial-gradient(#7a4a1088,#0000 65%)}
+${L} .barra{position:absolute;left:0;top:0;width:340px;height:42px;background:linear-gradient(90deg,#0b1830ee 80%,#0b183000);pointer-events:none}
+${L} #pfc{left:8px!important;top:3px!important;width:148px!important;height:37px!important;border:0;background:none;z-index:3}
+${L} #pfc canvas{border:2px solid #ffd84a}
+${L} .chip{display:flex!important;top:9px!important;width:76px!important;height:24px!important;font-size:11px!important;background:none;z-index:3}
+${L} .c0{left:164px!important;right:auto!important}${L} .c1{left:246px!important;right:auto!important}
+${L} .titulo{position:absolute;right:98px;top:7px;font:italic 900 22px Impact,system-ui;color:#fff;letter-spacing:1px;text-shadow:0 2px 0 #0b1830;pointer-events:none}
+${L} .p-amigos{top:7px!important;right:8px!important;height:28px!important;background:#0b1830cc!important;color:#fff!important}
+${L} .t-evento{display:none!important;left:8px!important;top:46px!important;width:170px!important;height:58px!important;border:2px solid #cfefff;font-size:15px!important;text-shadow:0 2px 3px #000}
+${L} .menuizq{left:8px!important;width:122px!important;height:32px!important;background:linear-gradient(90deg,#0b1830ee,#0b183088)!important;font-size:13px!important;text-transform:uppercase}
+${L} .t-tienda{top:52px!important;color:#ffc83d!important}${L} .p-gacha{top:88px!important;color:#ffc83d!important;border:0!important}
+${L} .t-pase{top:124px!important}${L} .t-rank{top:124px!important}
+${L} .nivel{position:absolute;left:134px;top:176px;width:46px;height:46px;border-radius:50%;align-items:center;justify-content:center;flex-direction:column;padding:0;z-index:3;color:#fff;font:800 10px system-ui;background:radial-gradient(#c65cff,#6a1f9e);border:3px solid #ff9a5c}
+${L} .mascota{position:absolute;left:48px;bottom:38px;width:66px;pointer-events:none;animation:flota 2.4s ease-in-out infinite}
+@keyframes flota{50%{transform:translateY(-6px)}}
+${L} .abajo{position:absolute;left:8px;bottom:5px;gap:0;z-index:3;background:#0b1830dd;border:1px solid #cfefff55}
+${L} .abajo button{background:none;color:#fff;font:italic 900 13px system-ui;text-transform:uppercase;padding:9px 14px;border-radius:0;border-right:1px solid #fff3}
+${L} #t-vest{display:none!important}
+${L} .amigosCol{position:absolute;right:6px;top:44px;flex-direction:column;gap:4px;padding:4px;background:#0b183088;z-index:2}
+${L} .amigosCol button{width:38px;height:38px;padding:0;border-radius:2px;background:#163a6e;color:#cfefff;border:1px solid #cfefff88;font:900 18px system-ui;overflow:hidden}
+${L} #go{right:6px!important;bottom:5px!important;width:200px!important;height:48px!important;font-size:0!important;clip-path:none!important;border-radius:4px!important;border:2px solid #fff6a8;background:linear-gradient(#ffe94a,#ffb800);z-index:3}
+${L} #go::after{content:'Iniciar';font:italic 900 30px Impact,system-ui}
+${L} .modo{position:absolute;right:6px;bottom:58px;width:200px;height:42px;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 12px;z-index:3;border-radius:3px;border:1px solid #cfefff;background:linear-gradient(90deg,#1f6fd0,#8fd4ff);color:#fff;font:900 13px system-ui;text-align:left;text-transform:uppercase;text-shadow:0 1px 2px #000}
+${L} .modo small{font-size:10px;text-transform:none}
+${L} .p-sala{right:6px!important;bottom:106px!important;width:200px!important;z-index:2}
+${L} #difs,${L} #mapas,${L} #modos{right:214px!important;left:auto!important;top:auto!important;width:200px!important;z-index:6}
+@media(max-height:400px){${L} .amigosCol button:nth-child(n+5){display:none}}
+@media(orientation:portrait) and (max-width:400px){${L} .amigosCol button:nth-child(n+5){display:none}}
+${L} #difs button{background:#0b1830}${L} #difs button.sel{background:#fff}
+${L} #difs{bottom:5px!important}${L} #mapas{bottom:39px!important}${L} #modos{bottom:73px!important}
+${L}:not(.eligiendo) #difs,${L}:not(.eligiendo) #mapas,${L}:not(.eligiendo) #modos{display:none!important}
+${L} #quest{left:8px!important;bottom:46px!important;width:230px!important;border:0;background:none;padding:0;transform:none;z-index:4}
+${L} #quest>button{display:block!important;width:100%!important;margin:0}
+${L} #msg:not(:empty){position:absolute;left:236px;bottom:-40px;width:max-content;max-width:220px;background:#0b1830dd;padding:6px 10px;font-size:11px;border-radius:4px}
+@media(max-height:400px){${L} #quest{width:190px!important}}
+@media(orientation:portrait) and (max-width:400px){${L} #quest{width:190px!important}}
+${L} .p-cuenta{top:44px!important;bottom:auto!important;right:58px!important}`;
+document.head.append(css);
+const nuevo=(tag,cls,html,fn)=>{const x=document.createElement(tag);x.className='solo '+cls;x.innerHTML=html||'';if(fn)x.onclick=fn;menu.append(x);return x};
+menu.prepend(nuevo('div','barra'));
+nuevo('div','titulo','TIKI TIKI');
+menu.querySelectorAll('.chip').forEach((c,i)=>c.classList.add('c'+i));
+const todos=[...menu.querySelectorAll('button')];
+const marca=(t,cls)=>{const l=todos.filter(b=>b.textContent.includes(t)),b=l.find(b=>b.classList.contains('tarjeta'))||l[0];if(b)b.classList.add(...cls.split(' '));return b};
+marca('Samurái del Ayer','t-evento');marca('Tienda','t-tienda menuizq');marca('Ranking S1','t-rank menuizq');marca('Gacha','menuizq');
+const barra=nuevo('div','abajo');
+for(const[t,fn]of[['👕 Vestuario',()=>$('tLook').click()]]){const b=document.createElement('button');b.textContent=t;b.onclick=fn;barra.append(b)}
+const col=nuevo('div','amigosCol');
+const huecos=[0,1,2,3,4].map(()=>{const b=document.createElement('button');b.onclick=()=>play.querySelector('.p-amigos').click();col.append(b);return b});
+const modo=nuevo('button','modo','',e=>{e.stopPropagation();menu.classList.toggle('eligiendo')});
+menu.addEventListener('click',e=>{if(!e.target.closest('#difs,#mapas,#modos,.modo'))menu.classList.remove('eligiendo')});
+const elegido=id=>$(id)?.querySelector('.sel')?.textContent||'';
+const pon=(el,html)=>{if(el.dataset.h!==html){el.dataset.h=html;el.innerHTML=html}};
+function refresca(){
+ pon(modo,`${elegido('modos')} ▾<small>${elegido('mapas')} · ${elegido('difs')}</small>`);
+ const otros=((window.tikiLobby&&tikiLobby())||[]).filter(j=>!j.yo);
+ huecos.forEach((b,i)=>{const n=otros[i]?.n;const t=n?String(n).slice(0,1).toUpperCase():'+';if(b.textContent!==t){b.textContent=t;b.title=n||'Invitar amigos';b.setAttribute('aria-label',b.title)}});
+}
+refresca();setInterval(refresca,400);
 })();
 </script>
 </body></html>
