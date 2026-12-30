@@ -278,7 +278,9 @@ function merge(local,cloud){
   out.paseGratis=[...new Set([...(local.paseGratis||[]),...(cloud.paseGratis||[])])];
   out.paseVip=!!(local.paseVip||cloud.paseVip);
   out.paseExtra=Math.max(local.paseExtra||0,cloud.paseExtra||0);
-  if(local.paseXP!=null||cloud.paseXP!=null)out.paseXP=Math.max(local.paseXP||0,cloud.paseXP||0);
+  const xps=[local.paseXP,cloud.paseXP].filter(Number.isFinite),bases=[local.paseBase,cloud.paseBase].filter(Number.isFinite);
+  delete out.paseXP;delete out.paseBase;
+  if(xps.length)out.paseXP=Math.max(...xps);if(bases.length)out.paseBase=Math.min(...bases);
  out.s1=(local.uid==user.uid?(local.t>cloud.t?local.s1:cloud.s1):Math.max(local.s1||0,cloud.s1||0))||0;
  out.s1max=Math.max(local.s1max||0,cloud.s1max||0);
  for(const k in local.wins)out.wins[k]=Math.max(local.wins[k],out.wins[k]||0);
@@ -1154,8 +1156,8 @@ const PREMIOS=[20,30,'Gafas cromo',40,'Cargo denim',50,'Gorro de púas',60,80,'C
 const d=()=>tikiWallet.data,escapes=()=>Object.values(d().wins||{}).reduce((a,b)=>a+b,0);
 const cobrados=()=>d().pase||[];
 if(d().paseBase==null)d().paseBase=escapes(); // cuenta desde que se estrena el pase
-const puntos=()=>Math.max(0,escapes()-d().paseBase),// XP del pase: lo ya avanzado con escapes se conserva (50 XP por escape)
-  xpPase=()=>d().paseXP??puntos()*XP_NIVEL/POR,nivel=()=>Math.min(NIVELES,Math.floor(xpPase()/XP_NIVEL)+(d().paseExtra||0));
+const puntos=()=>{if(!Number.isFinite(d().paseBase))d().paseBase=escapes();return Math.max(0,escapes()-d().paseBase)},// XP del pase: lo ya avanzado con escapes se conserva (50 XP por escape)
+  xpPase=()=>Number.isFinite(d().paseXP)?d().paseXP:puntos()*XP_NIVEL/POR,nivel=()=>Math.min(NIVELES,Math.floor(xpPase()/XP_NIVEL)+(d().paseExtra||0));
 const avisoXP=document.createElement('div');
 avisoXP.style.cssText='position:absolute;left:50%;bottom:6%;transform:translateX(-50%);z-index:201;display:none;pointer-events:none;background:#160a33ee;color:#c6ff3d;border:2px solid #c6ff3d;border-radius:8px;padding:6px 14px;font:900 13px system-ui;white-space:nowrap';
 $('app').append(avisoXP);let relojXP;
@@ -1240,7 +1242,7 @@ const carta=(r,clase)=>`<button class="tp-card ${clase}"><span class="tp-ok">✔
 const vip=()=>!!d().paseVip;
 function reclamar(i,esVip){const k=esVip?'pase':'paseGratis',r=(esVip?PREMIOS:GRATIS)[i],hechos=d()[k]||[];
   if(esVip&&!vip()){comprar();return}
-  if(hechos.includes(i+1)||nivel()<i+1)return;
+  if(hechos.includes(i+1)||!(nivel()>=i+1))return;
   d()[k]=[...hechos,i+1];if(typeof r=='number')d().galletas=(d().galletas||0)+r;tikiWallet.save();pintar()}
 function comprar(){if(vip())return;const g=d().galletas||0;
   if(g<PRECIO_VIP){q('[data-t]').textContent=`Te faltan ${PRECIO_VIP-g} galletas para el VIP`;return}
