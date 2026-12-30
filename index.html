@@ -2586,60 +2586,118 @@ const EN='Entrada dragón',usa=()=>tiene()&&acc.has(EN);
 const boton=()=>[...$('accs').children].find(b=>(b.dataset.n||b.textContent)==EN);
 const clamp=v=>Math.max(0,Math.min(1,v)),ease=v=>{v=clamp(v);return v*v*(3-2*v)};
 
-function ala(c,k,a){ // ala de cristal; k = lado, a = apertura
- c.save();c.scale(k*(.25+.75*a),1);c.beginPath();c.moveTo(20,0);
- for(const[x,y]of[[120,-130],[330,-150],[270,-70],[300,-10],[210,-20],[200,60],[130,20],[80,70],[25,35]])c.lineTo(x,y);
- c.closePath();const g=c.createLinearGradient(0,-150,300,60);g.addColorStop(0,'#8ff6ff');g.addColorStop(1,'#1259d6');
- c.fillStyle=g;c.shadowColor='#2fd8ff';c.shadowBlur=30;c.fill();c.shadowBlur=0;c.strokeStyle='#d9fdff';c.lineWidth=2;c.stroke();
- for(const[x,y]of[[330,-150],[300,-10],[200,60],[80,70]]){c.beginPath();c.moveTo(20,0);c.lineTo(120,-100);c.lineTo(x,y);c.stroke()}
+// colores del dragón (Niveles): viajan en acc como 'Drg:alas.cuerpo.fuego' para que la sala los vea
+const BASE={alas:'#b3172b',cuerpo:'#2f6b4f',fuego:'#ff8a1f'},PARTE=['alas','cuerpo','fuego'],HEX=/^#[0-9a-f]{6}$/i;
+const misColores=()=>{const g=(window.tikiWallet&&d().dragon)||{},o={};for(const k of PARTE)o[k]=HEX.test(g[k])?g[k]:BASE[k];return o};
+const coloresDe=a=>{const t=(a||[]).find(v=>String(v).startsWith('Drg:'));if(!t)return BASE;const p=t.slice(4).split('.'),o={};PARTE.forEach((k,i)=>o[k]=HEX.test('#'+p[i])?'#'+p[i]:BASE[k]);return o};
+const tono=(h,k)=>{const n=parseInt(h.slice(1),16);return'rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(k>0?v+(255-v)*k:v*(1+k))).join()+')'};
+const forma=(c,p)=>{c.beginPath();for(const q of p)q[0]=='M'?c.moveTo(q[1],q[2]):q[0]=='L'?c.lineTo(q[1],q[2]):q[0]=='Q'?c.quadraticCurveTo(q[1],q[2],q[3],q[4]):c.bezierCurveTo(q[1],q[2],q[3],q[4],q[5],q[6]);c.closePath()};
+const pinta=(c,col,linea=3)=>{c.fillStyle=col;c.fill();if(linea){c.lineWidth=linea;c.strokeStyle='#160a08';c.stroke()}};
+const degr=(c,x0,y0,x1,y1,col)=>{const g=c.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,tono(col,.35));g.addColorStop(.45,col);g.addColorStop(1,tono(col,-.6));return g};
+const hueso=(c,p,w0,w1,col)=>{const[x0,y0,qx,qy,x1,y1]=p,N=14;c.lineCap='round';
+ for(const[extra,color]of[[5,'#160a08'],[0,col]])for(let i=0;i<N;i++){const f=t=>[(1-t)*(1-t)*x0+2*(1-t)*t*qx+t*t*x1,(1-t)*(1-t)*y0+2*(1-t)*t*qy+t*t*y1],a=f(i/N),b=f((i+1)/N);
+  c.strokeStyle=color;c.lineWidth=w0+(w1-w0)*i/N+extra;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()}};
+function ala(c,k,a,col,fl){ // ala de membrana: brazo, muñeca y cuatro dedos
+ c.save();c.scale(k*(.3+.7*a),1);c.translate(22,-18);c.rotate(fl);
+ forma(c,[['M',0,0],['Q',50,-95,118,-122],['Q',220,-170,335,-150],['Q',285,-105,310,-25],['Q',245,-55,232,45],['Q',185,0,135,82],['Q',115,30,55,88],['Q',45,45,0,45]]);
+ const g=c.createRadialGradient(110,-110,10,130,-60,240);g.addColorStop(0,tono(col,.35));g.addColorStop(.45,col);g.addColorStop(1,tono(col,-.65));pinta(c,g);
+ c.save();c.clip();c.strokeStyle=tono(col,-.45);c.lineWidth=1.3;c.globalAlpha*=.7;
+ for(const[x,y]of[[335,-150],[310,-25],[232,45],[135,82],[55,88]])for(const q of[-1,1]){c.beginPath();c.moveTo(118,-122);c.quadraticCurveTo((118+x)/2+q*22,(y-122)/2+10,x+q*12,y);c.stroke()}
+ c.restore();
+ const piel=tono(col,-.3);
+ for(const p of[[118,-122,225,-168,335,-150],[118,-122,235,-105,310,-25],[118,-122,200,-60,232,45],[118,-122,148,-30,135,82]])hueso(c,p,11,2,piel);
+ hueso(c,[0,0,45,-92,118,-122],28,15,piel);
+ forma(c,[['M',108,-130],['Q',118,-165,146,-176],['Q',132,-148,130,-124]]);pinta(c,'#f1dfb2',2.5); // garra del pulgar
  c.restore()}
-function dragon(c,x,y,s,a){
- c.save();c.translate(x,y);c.scale(s,s);ala(c,-1,a);ala(c,1,a);
- c.lineCap='round';c.strokeStyle='#1c4fa8';c.lineWidth=34;c.beginPath();c.moveTo(0,80);c.quadraticCurveTo(-30,20,0,-45);c.stroke();
- c.fillStyle='#2a6fd0';c.beginPath();for(const[px,py]of[[-30,-70],[0,-95],[30,-70],[16,-38],[0,-22],[-16,-38]])c.lineTo(px,py);c.fill();
- c.fillStyle='#ffd978';for(const k of[-1,1]){c.beginPath();c.moveTo(k*14,-80);c.lineTo(k*52,-122);c.lineTo(k*30,-66);c.fill();c.fillRect(k*13-5,-66,10,5)}
+function dragon(c,x,y,s,a,col=BASE,fl=0){
+ const A=col.alas,B=col.cuerpo,F=col.fuego;
+ c.save();c.translate(x,y);c.scale(s,s);c.lineJoin=c.lineCap='round';
+ ala(c,-1,a,A,fl);ala(c,1,a,A,fl);
+ // cola
+ const v=fl*60;
+ hueso(c,[0,55,-95,120+v,-25,165],40,18,tono(B,-.15));hueso(c,[-25,165,30,196,82,150-v],18,6,tono(B,-.15));
+ c.save();c.translate(82,150-v);c.rotate(-.75);forma(c,[['M',-6,0],['Q',6,-24,36,-4],['Q',8,2,6,24],['Q',2,6,-6,0]]);pinta(c,degr(c,0,-20,20,20,A));c.restore();
+ for(const k of[-1,1]){ // patas
+  c.save();c.scale(k,1);forma(c,[['M',20,30],['C',72,32,74,78,50,92],['L',56,112],['L',24,114],['C',30,90,8,80,20,30]]);pinta(c,degr(c,20,30,70,110,B));
+  for(const g of[24,39,54]){forma(c,[['M',g-6,111],['Q',g+4,114,g+3,132],['Q',g-8,123,g-6,111]]);pinta(c,'#f1dfb2',2)}c.restore()}
+ // torso y pecho
+ forma(c,[['M',0,-48],['C',58,-42,58,42,26,76],['Q',0,96,-26,76],['C',-58,42,-58,-42,0,-48]]);pinta(c,degr(c,-45,-45,45,85,B));
+ c.save();c.clip();c.strokeStyle=tono(B,-.5);c.lineWidth=1.4;
+ for(let f=0;f<14;f++)for(let i=-5;i<=5;i++){c.beginPath();c.arc(i*13+(f%2)*6.5,-44+f*10,7,.15,2.99);c.stroke()}c.restore();
+ forma(c,[['M',0,-46],['C',30,-30,30,40,0,82],['C',-30,40,-30,-30,0,-46]]);pinta(c,degr(c,-20,-40,20,80,'#e8c681'),2.5);
+ c.strokeStyle='#8a5a1f';c.lineWidth=2;for(let i=0;i<8;i++){const yy=-26+i*13,w=23-Math.abs(i-3)*3.2;c.beginPath();c.moveTo(-w,yy);c.quadraticCurveTo(0,yy+9,w,yy);c.stroke()}
+ for(const k of[-1,1]){ // brazos
+  c.save();c.scale(k,1);hueso(c,[32,-22,70,6,42,32],21,13,tono(B,-.05));
+  for(const[dx,dy]of[[-12,8],[-2,15],[10,14]]){forma(c,[['M',40+dx*.5,30],['Q',44+dx,36,38+dx,32+dy+6],['Q',34+dx*.6,38,36,28]]);pinta(c,'#f1dfb2',2)}c.restore()}
+ // cuello
+ forma(c,[['M',-24,-34],['Q',-30,-66,-20,-92],['L',20,-92],['Q',30,-66,24,-34],['Q',0,-18,-24,-34]]);pinta(c,degr(c,-30,-90,30,-30,B));
+ c.strokeStyle='#e8c681';c.lineWidth=6;for(const[yy,w]of[[-60,11],[-47,13],[-34,12]]){c.beginPath();c.moveTo(-w,yy);c.quadraticCurveTo(0,yy+7,w,yy);c.stroke()}
+ // cabeza: cuernos, aletas, cráneo y hocico
+ for(const k of[-1,1]){c.save();c.scale(k,1);
+  forma(c,[['M',14,-124],['C',34,-160,62,-168,82,-196],['C',86,-148,58,-128,34,-110]]);pinta(c,degr(c,20,-190,60,-110,'#e9d29a'));
+  c.strokeStyle='#8a5a1f';c.lineWidth=2;for(const[px,py]of[[34,-141],[47,-153],[61,-163]]){c.beginPath();c.moveTo(px-3,py-6);c.lineTo(px+9,py+7);c.stroke()}
+  forma(c,[['M',26,-104],['L',68,-118],['Q',52,-100,62,-88],['Q',44,-90,48,-72],['Q',36,-84,24,-78]]);pinta(c,degr(c,25,-115,60,-75,A),2.5);c.restore()}
+ forma(c,[['M',0,-140],['C',26,-140,42,-122,36,-102],['Q',34,-88,21,-80],['L',18,-60],['Q',0,-46,-18,-60],['L',-21,-80],['Q',-34,-88,-36,-102],['C',-42,-122,-26,-140,0,-140]]);pinta(c,degr(c,-30,-140,30,-50,B));
+ forma(c,[['M',0,-136],['L',7,-112],['L',0,-84],['L',-7,-112]]);pinta(c,tono(B,.25),1.5);
+ for(const k of[-1,1]){c.save();c.scale(k,1);
+  c.shadowColor=F;c.shadowBlur=16;forma(c,[['M',9,-99],['Q',20,-112,31,-113],['Q',29,-98,11,-95]]);pinta(c,tono(F,.35),0);c.shadowBlur=0;
+  c.fillStyle='#160a08';c.beginPath();c.ellipse(19,-102,1.8,6,.5,0,7);c.fill();
+  forma(c,[['M',4,-106],['Q',18,-124,36,-118],['Q',22,-112,8,-101]]);pinta(c,tono(B,-.3),2);
+  c.fillStyle='#160a08';c.beginPath();c.ellipse(9,-66,3.2,4.5,-.5,0,7);c.fill();
+  forma(c,[['M',9,-56],['L',13,-43],['L',17,-59]]);pinta(c,'#fff6dc',1.5);c.restore()}
+ c.restore()}
+function fuego(c,x,y,col,k,e){ // llamarada hacia abajo
+ c.save();c.globalCompositeOperation='lighter';
+ for(let i=0;i<46;i++){const q=(e/520+i/46)%1,w=(Math.sin(i*12.9)*43758.5)%1;c.globalAlpha=(1-q)*k*.8;c.fillStyle=q<.3?tono(col,.55):col;
+  c.beginPath();c.arc(x+w*q*110,y+q*170,5+q*22,0,7);c.fill()}
  c.restore()}
 function cometa(c,x,y,dx,dy,col){const g=c.createLinearGradient(x-dx,y-dy,x,y);g.addColorStop(0,'transparent');g.addColorStop(1,col);
  c.strokeStyle=g;c.lineWidth=9;c.lineCap='round';c.beginPath();c.moveTo(x-dx,y-dy);c.lineTo(x,y);c.stroke();
  c.fillStyle='#fff';c.beginPath();c.arc(x,y,5,0,7);c.fill()}
 function dibuja(c,e,lista,suelto){
- if(!suelto){c.clearRect(0,0,800,450);c.fillStyle='#0a0718';c.fillRect(0,0,800,450);}
- for(let i=0;i<(suelto?0:90);i++){c.globalAlpha=.25+.5*Math.abs(Math.sin(e/500+i));c.fillStyle=i%7?'#cfe8ff':'#ff9d5c';c.fillRect((i*137)%800,(i*89+e*.01*(i%3))%450,2,2)}
+ const col=coloresDe(lista[0]&&lista[0].a),F=col.fuego,aleteo=Math.sin(e/170)*.16;
+ if(!suelto){const fondo=c.createRadialGradient(400,225,30,400,225,400);fondo.addColorStop(0,'#5a1520');fondo.addColorStop(1,'#10040a');c.fillStyle=fondo;c.fillRect(0,0,800,450);
+  for(let i=0;i<40;i++){const v=(e*(.03+(i%5)*.012)+i*97)%470;c.globalAlpha=(1-v/470)*.8;c.fillStyle=F;c.beginPath();c.arc((i*137)%800+Math.sin(e/400+i)*18,460-v,1.5+i%3,0,7);c.fill()}}
  c.globalAlpha=1;
- if(e<1600){const p=e/1600;cometa(c,-80+p*1000,200-p*50,300,-15,'#35c8ff');cometa(c,880-p*1050,60+p*260,-260,-70,'#ff7a2a')}
+ if(e<1600){const p=e/1600;cometa(c,-80+p*1000,200-p*50,300,-15,col.alas);cometa(c,880-p*1050,60+p*260,-260,-70,F)}
  // el dragón llega volando de lejos
- if(e>900&&e<3000){const p=ease((e-900)/1900);dragon(c,-150+p*550,120+p*110+Math.sin(e/110)*9,.25+p*.85,.55+.45*Math.sin(e/120))}
+ if(e>900&&e<3000){const p=ease((e-900)/1900);dragon(c,-150+p*550,120+p*110+Math.sin(e/110)*9,.2+p*.85,.85,col,Math.sin(e/120)*.3)}
  if(e>=3000){
-  const gira=e/700;c.save();c.translate(400,225);c.strokeStyle='#4fdcff';
+  const gira=e/700;c.save();c.translate(400,225);c.strokeStyle=F;
   for(const[r,n]of[[150,12],[190,24]]){c.globalAlpha=.55*ease((e-3000)/600)*(1-ease((e-5400)/600));c.lineWidth=2;c.beginPath();c.arc(0,0,r,0,7);c.stroke();
    for(let i=0;i<n;i++){const t=i/n*6.283+gira*(n>12?-1:1);c.strokeRect(Math.cos(t)*(r-10)-4,Math.sin(t)*(r-10)-4,8,8)}}
   c.restore();
-  dragon(c,400,230-ease((e-4600)/900)*75,1.1+ease((e-6500)/900)*.18,e>6300?.82+.18*Math.sin(e/170):ease((e-3000)/600));
+  const dy=232-ease((e-4600)/900)*30+Math.sin(e/170+1.6)*4,ds=.9+ease((e-6500)/900)*.07;
+  dragon(c,400,dy,ds,ease((e-3000)/600),col,e>4600?aleteo:0);
+  const soplo=ease((e-3300)/250)*(1-ease((e-4300)/300));if(soplo>0)fuego(c,400,dy-52*ds,F,soplo,e);
   if(e>6500){const q=((e-6500)/1100)%1;c.globalAlpha=1-ease((e-8400)/600);
-   cometa(c,-40+q*520,440-q*380,130,-95,'#35c8ff');cometa(c,840-q*520,440-q*380,-130,-95,'#ff7a2a');
-   c.strokeStyle='#8ff6ff';c.lineWidth=5*(1-q);c.beginPath();c.ellipse(400,370,60+q*320,12+q*60,0,0,7);c.stroke();c.globalAlpha=1}
+   cometa(c,-40+q*520,440-q*380,130,-95,col.alas);cometa(c,840-q*520,440-q*380,-130,-95,F);
+   c.strokeStyle=F;c.lineWidth=5*(1-q);c.beginPath();c.ellipse(400,370,60+q*320,12+q*60,0,0,7);c.stroke();c.globalAlpha=1}
  }
  if(e>3900){const a=ease((e-3900)/600),s=140+40*(1-a);c.globalAlpha=a;const mio=color,puesto=[...acc],n=lista.length;
   lista.forEach((j,i)=>{color=j.c;acc.clear();j.a.forEach(v=>acc.add(v));const t=n>1?s*.8:s;mallow(c,400+(i-(n-1)/2)*170,370-t*.75+(1-a)*120,t,0,1)});
   color=mio;acc.clear();puesto.forEach(v=>acc.add(v));c.globalAlpha=1}
- if(e>4500&&e<5600){const p=(e-4500)/1100;c.save();c.strokeStyle='#bff6ff';c.shadowColor='#1fb6ff';c.shadowBlur=35;c.globalAlpha=1-p;c.lineWidth=16*(1-p)+2;
+ if(e>4500&&e<5600){const p=(e-4500)/1100;c.save();c.strokeStyle='#fff';c.shadowColor=F;c.shadowBlur=35;c.globalAlpha=1-p;c.lineWidth=16*(1-p)+2;
   c.beginPath();c.ellipse(400,260,230,120,-.35,2.6,2.6+ease(p*1.8)*6.28);c.stroke();c.restore()}
- const f=Math.max(1-Math.abs(e-3000)/220,1-Math.abs(e-4500)/180,1-Math.abs(e-6500)/220);if(f>0&&!suelto){c.globalAlpha=f;c.fillStyle='#dffaff';c.fillRect(0,0,800,450);c.globalAlpha=1}
- if(e>5300&&!suelto){c.globalAlpha=ease((e-5300)/500);c.textAlign='center';c.font='bold 30px system-ui';c.fillStyle='#8ff0ff';c.fillText((lista.length>1?lista.map(j=>j.n||'Tú').join(', ')+' han llegado':lista[0]?.n?lista[0].n+' ha llegado':'¡Llegaste!'),400,420);c.globalAlpha=1}
+ const f=Math.max(1-Math.abs(e-3000)/220,1-Math.abs(e-4500)/180,1-Math.abs(e-6500)/220);if(f>0&&!suelto){const g=c.createRadialGradient(400,225,0,400,225,220);g.addColorStop(0,'#ffffff');g.addColorStop(1,'#ffffff00');c.globalAlpha=f;c.fillStyle=g;c.fillRect(0,0,800,450);c.globalAlpha=1}
+ if(e>5300&&!suelto){c.globalAlpha=ease((e-5300)/500);c.textAlign='center';c.font='bold 30px system-ui';c.lineWidth=6;c.strokeStyle='#160a08';c.fillStyle=tono(F,.5);c.strokeText((lista.length>1?lista.map(j=>j.n||'Tú').join(', ')+' han llegado':lista[0]?.n?lista[0].n+' ha llegado':'¡Llegaste!'),400,420);c.fillText((lista.length>1?lista.map(j=>j.n||'Tú').join(', ')+' han llegado':lista[0]?.n?lista[0].n+' ha llegado':'¡Llegaste!'),400,420);c.globalAlpha=1}
 }
 // una sola animación a pantalla completa: ver, equipar, ganar, entrar a la sala y empezar partida
 let cerrarActual=null;
 function play(lista,enPartida){
  cerrarActual&&cerrarActual();
- lista=lista||[{n:window.tikiName,c:color,a:[...acc]}];
+ lista=lista||[{n:window.tikiName,c:color,a:[...acc.values()].filter(v=>!v.startsWith('Drg:')).concat(etiqueta())}];
  const cv=document.createElement('canvas');cv.width=800;cv.height=450;
- cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0a0718;z-index:150';
+ cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:150;background:#10040a';
  $('scare').parentNode.append(cv);let t0,fin=false;
  const cerrar=cerrarActual=()=>{fin=true;cerrarActual=null;cv.remove();if(enPartida)window.tikiIntro=false};
- if(!enPartida)cv.onclick=cerrar;
+ const FIN=900; // transición: un degradado barre la pantalla y descubre lo de atrás
+ if(!enPartida)cv.onclick=()=>{if(t0!=null)t0=Math.min(t0,performance.now()-(DUR-FIN))};
  requestAnimationFrame(function f(now){
   if(fin)return;if(enPartida){if(!on)return cerrar();window.tikiIntro=true}
-  if(!(enPartida&&window.tikiLoading)){t0??=now;const e=now-t0;if(e>=DUR)return cerrar();dibuja(cv.getContext('2d'),Math.max(0,e),lista)}
+  if(!(enPartida&&window.tikiLoading)){t0??=now;const e=now-t0;if(e>=DUR)return cerrar();dibuja(cv.getContext('2d'),Math.max(0,e),lista);
+   const k=ease((e-(DUR-FIN))/FIN);if(k>0){const p=k*160,m=`linear-gradient(160deg,transparent ${p-60}%,#000 ${p}%)`;cv.style.webkitMaskImage=cv.style.maskImage=m;
+    cv.style.pointerEvents='none'}}
   requestAnimationFrame(f)});
 }
 const enLinea=()=>!!(window.tikiOnline&&tikiOnline()),dragones=()=>(enLinea()?tikiJugadores():[{n:window.tikiName,c:color,a:[...acc]}]).filter(p=>p.a.includes(EN)).slice(0,4);
@@ -2744,8 +2802,45 @@ box.innerHTML=`<div class="e"><img alt="Dragon Ranancentista" src="${UI}">
 <span class="t" id="rulTotal" style="right:2%;top:15%;font-size:2.4cqw"></span>
 <span class="t" id="rulPie" style="left:0;right:0;bottom:2%;font-size:1.9cqw;opacity:.75">${PIE}</span>
 </div>`;
+// ===== Niveles de la entrada Dragón Renacentista =====
+const etiqueta=()=>{const m=misColores();return'Drg:'+PARTE.map(k=>m[k].slice(1)).join('.')};
+function ponEtiqueta(){const t=acc.has(EN)?etiqueta():null;for(const v of[...acc])if(v.startsWith('Drg:')&&v!==t)acc.delete(v);if(t)acc.add(t)}
+setInterval(ponEtiqueta,200);
+const NIV=[['🪽','Alas','alas'],['🐲','Cuerpo','cuerpo'],['🔥','Fuego','fuego']],MUESTRAS=['#b3172b','#ff8a1f','#e8b416','#2f6b4f','#1f6fd0','#6a2fb5','#e0509a','#20242c','#e9edf2'];
+const nv=document.createElement('div');
+nv.style.cssText='position:absolute;inset:0;z-index:60;display:none;box-sizing:border-box;padding:6px 8px;gap:8px;color:#fff;font:700 12px system-ui;background:radial-gradient(ellipse at 40% 45%,#6e1a22 0,#2b080e 55%,#10040a 100%)';
+nv.innerHTML=`<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><div style="display:flex;justify-content:space-between;align-items:center"><button data-x style="background:transparent;border:0;color:#fff;font:900 18px system-ui;padding:4px">❮ MEJORAS</button><span style="color:#ffd978;font:italic 900 14px Georgia,serif">Dragón Renacentista</span></div>
+<canvas width="800" height="450" style="flex:1;min-height:0;width:100%;object-fit:contain" role="img" aria-label="Vista del dragón"></canvas><div data-estado style="text-align:center"></div></div>
+<div style="flex:none;width:clamp(150px,30%,260px);display:flex;flex-direction:column;justify-content:center;gap:8px;overflow:auto">
+<div data-tabs style="display:flex;gap:4px"></div><div data-muestras style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px"></div>
+<label style="display:flex;align-items:center;justify-content:space-between;gap:6px">Color a tu gusto<input type="color" style="width:56px;height:34px;padding:0;border:2px solid #e8b84a;background:transparent"></label>
+<button data-base style="padding:7px;border:1px solid #e8b84a;border-radius:4px;background:transparent;color:#ffe3ad;font:800 12px system-ui">Colores originales</button></div>`;
+$('menu').append(nv);
+const q=x=>nv.querySelector(x),entrada=q('input[type=color]');let elegido=0;
+const cambia=v=>{if(!tiene())return;d().dragon={...misColores(),[NIV[elegido][2]]:v};ponEtiqueta();tikiWallet.save();refresca()};
+const tabs=NIV.map(([ico,nombre],i)=>{const b=document.createElement('button');b.style.cssText='flex:1;display:flex;flex-direction:column;align-items:center;padding:4px 0;border:2px solid;border-radius:4px;color:#fff;font:800 11px system-ui';
+ b.innerHTML=`<span style="font-size:18px">${ico}</span>Lv.${i+1}<span>${nombre}</span>`;b.onclick=()=>{elegido=i;refresca()};q('[data-tabs]').append(b);return b});
+const muestras=MUESTRAS.map(v=>{const b=document.createElement('button');b.setAttribute('aria-label','Color '+v);b.style.cssText=`width:100%;min-width:0;padding:0;aspect-ratio:1;border-radius:50%;border:2px solid #ffffff66;background:${v}`;b.onclick=()=>cambia(v);q('[data-muestras]').append(b);return b});
+entrada.oninput=()=>cambia(entrada.value);
+q('[data-base]').onclick=()=>{if(!tiene())return;d().dragon={...BASE};ponEtiqueta();tikiWallet.save();refresca()};
+function refresca(){const m=misColores(),mio=tiene(),actual=m[NIV[elegido][2]];entrada.value=actual;
+ tabs.forEach((b,i)=>{b.style.borderColor=i==elegido?'#ffd23f':'#ffffff33';b.style.background=i==elegido?'#8a5a0a':'transparent'});
+ muestras.forEach((b,i)=>b.style.borderColor=MUESTRAS[i]==actual?'#ffd23f':'#ffffff66');
+ for(const b of[...muestras,entrada,q('[data-base]')]){b.disabled=!mio;b.style.opacity=mio?1:.4}
+ q('[data-estado]').textContent=mio?`Lv.${elegido+1}: elige el color ${['de las alas','del cuerpo','del fuego y los ojos'][elegido]}`:'🔒 Gana la Entrada dragón para cambiar los colores'}
+function abreNiveles(){nv.style.display='flex';refresca();
+ (function f(now){if(nv.style.display=='none')return;if(!nv.offsetParent){nv.style.display='none';return}
+  const c=nv.querySelector('canvas').getContext('2d'),col=misColores(),fl=Math.sin(now/260)*.14;c.clearRect(0,0,800,450);
+  dragon(c,400,235+Math.sin(now/260+1.6)*6,1.08,1,col,fl);
+  const soplo=Math.max(0,Math.sin(now/900));if(elegido==2)fuego(c,400,235-52*1.08,col.fuego,soplo,now);
+  requestAnimationFrame(f)})(performance.now())}
+q('[data-x]').onclick=()=>nv.style.display='none';
+const botonNiv=(css,padre)=>{const b=document.createElement('button');b.setAttribute('aria-label','Ver niveles del Dragón Renacentista');b.style.cssText='background:transparent;border:0;padding:0;position:absolute;z-index:5;'+css;const im=new Image();im.src=window.tikiNiveles;im.alt='Niveles';im.style.cssText='width:100%;display:block';b.append(im);b.onclick=()=>{$('menu').append(nv);if(padre)padre.append(nv);abreNiveles()};return b};
 const lista=$('gachaLista'),panel=lista.parentNode;
 panel.append(box);
+box.querySelector('.e').append(botonNiv('left:2%;top:4%;width:12%',box));
+const nvVest=botonNiv('right:2%;bottom:6%;width:15%;display:none',null);$('menu').append(nvVest);
+setInterval(()=>nvVest.style.display=$('menu').dataset.tab=='look'&&$('accs').dataset.ver=='entrada'&&!boton().hidden&&!$('locker').hasAttribute('data-conj')?'':'none',150);
 btn.style.cssText=lista.querySelector('button:has(img)').style.cssText;btn.style.touchAction='none';lista.append(btn);
 // marco de rubí en los banners de Samurái del Ayer y Dragón Renacentista
 {const e=document.createElement('style');e.textContent=`#gachaLista button.rubi{position:relative}
