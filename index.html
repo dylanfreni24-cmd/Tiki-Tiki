@@ -688,10 +688,14 @@ setInterval(()=>{
  publica();
 },2000);
 document.addEventListener('visibilitychange',publica);
-// con la lista abierta, refrescar el estado de los amigos
-setInterval(()=>{if(panel.style.display=='none')return;
- for(const id in friends)tikiLeerPerfil(id).then(p=>{if(p&&JSON.stringify(p)!=JSON.stringify(perfiles[id])){perfiles[id]=p}filas()}).catch(console.error)},8000);
-bF.onclick=()=>{if(!watched)return say('Primero toca «Entrar con Google»');for(const k in perfiles)delete perfiles[k];vista=Object.keys(solicitudes).length&&!bI.hidden?'solicitudes':'juego';busca='';panel.style.display='block';list()};
+// refrescar el estado de los amigos en la lista y en el lobby, con o sin sala
+const leeEstado=id=>tikiLeerPerfil(id).then(p=>{if(p)perfiles[id]=p;if(panel.style.display!='none')filas()}).catch(console.error);
+const refrescaAmigos=()=>{if(!on&&!document.hidden)for(const id in friends)leeEstado(id);else if(panel.style.display!='none')for(const id in friends)leeEstado(id)};
+setInterval(refrescaAmigos,8000);
+window.tikiAmigos=()=>Object.entries(friends).filter(([id])=>!bloqueados()[id]).map(([id,n])=>{
+ if(!(id in perfiles)){perfiles[id]=null;leeEstado(id)}
+ const e=estadoDe(perfiles[id]);return{id,n,e,color:ESTADOS[e][0],txt:ESTADOS[e][1]}});
+bF.onclick=()=>{if(!watched)return say('Primero toca «Entrar con Google»');refrescaAmigos();vista=Object.keys(solicitudes).length&&!bI.hidden?'solicitudes':'juego';busca='';panel.style.display='block';list()};
 setInterval(async()=>{
  let id=null;try{await connect();id=uid}catch(e){}
  if(id==watched)return;
@@ -1146,7 +1150,7 @@ window.tikiGiroDragon=function giroDragon(times,cost,donde){
  return true;
 };
 function refresh(){
- const d=mine();open_.textContent=`🍪 ${d.galletas} · Gacha`;total.textContent=`Tienes ${d.galletas} 🍪`;
+ const d=mine();open_.textContent='Gacha';total.textContent=`Tienes ${d.galletas} 🍪`;
  pity.textContent=cur().every(n=>d.items.includes(n))?`¡Traje ${nom()} completo!`:'';
  for(const b of $('accs').children)if(PRIZES.some(([n])=>n==b.textContent)){b.hidden=!d.items.includes(b.textContent);if(b.hidden)acc.delete(b.textContent)}
 }
@@ -2109,7 +2113,7 @@ window.tikiVerPerfil=async(id,nombre)=>{
  {const[color,txt]=window.tikiEstado?tikiEstado(q):['','Offline'],e=otro.querySelector('[data-est]');e.textContent='● '+txt;e.style.color=color=='#3ddc5a'?'#0a7d22':color=='#ffb020'?'#9a5b00':'#555'}
  otro.querySelectorAll('[data-v]').forEach(c=>dibuja(c,c.dataset.v));
  // con la armadura samurái, el personaje sale desde el piso al abrir el perfil
- const lienzo=otro.querySelector('[data-yo]'),c=lienzo.getContext('2d'),ropa=lista(q.a),tono=/^#[0-9a-f]{6}$/i.test(q.c)?q.c:'#ffffff',t0=performance.now();
+ const lienzo=otro.querySelector('[data-yo]'),c=lienzo.getContext('2d'),ropa=[...lista(q.a),...Object.values(q.a||{}).filter(x=>/^Drg:([0-9a-f]{6}\.){2}[0-9a-f]{6}$/i.test(x))],tono=/^#[0-9a-f]{6}$/i.test(q.c)?q.c:'#ffffff',t0=performance.now();
  otro.style.display='block';
  (function anima(){
   if(!lienzo.isConnected||otro.style.display=='none')return;
@@ -2396,7 +2400,7 @@ let quita=null;
 $('go').addEventListener('click',()=>{
   quita&&quita();
   const lista=samurais();
-  if(!lista.length)return;
+  if(!lista.length||(window.tikiDividida&&tikiDividida()))return; // la pantalla dividida ya lo muestra
   const capa=document.createElement('canvas');capa.width=800;capa.height=450;
   capa.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;z-index:60;display:none;background:#090212';
   $('scare').parentNode.append(capa);
@@ -2806,26 +2810,42 @@ function dibuja(c,e,lista,suelto){
 }
 // una sola animación a pantalla completa: ver, equipar, ganar, entrar a la sala y empezar partida
 let cerrarActual=null;
-function play(lista,enPartida){
+// dos o más jugadores con entrada: cada uno en su parte de la pantalla
+const ARMADURA='Armadura samurái',parcial=document.createElement('canvas');parcial.width=800;parcial.height=450;
+function dividida(c,e,lista){
+ const o=parcial.getContext('2d'),dos=lista.length==2;
+ c.fillStyle='#090212';c.fillRect(0,0,800,450);
+ lista.forEach((j,i)=>{
+  const w=400,h=dos?450:225,x=dos?i*400:lista.length==3&&i==2?200:(i%2)*400,y=dos?0:Math.floor(i/2)*225;
+  o.clearRect(0,0,800,450);
+  if(j.a.includes(EN))dibuja(o,e,[j]);else window.tikiEntradaPortal&&tikiEntradaPortal(o,Math.min(e,3300),[j]);
+  if(dos)c.drawImage(parcial,120,0,560,450,x,64,400,321);else c.drawImage(parcial,x,y,w,h);
+  c.font='bold 18px system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#160a08';c.fillStyle='#fff';
+  c.strokeText(j.n||'Tú',x+w/2,y+24);c.fillText(j.n||'Tú',x+w/2,y+24);
+  c.lineWidth=3;c.strokeStyle='#e8b84a';c.strokeRect(x,y,w,h)});
+}
+window.tikiDividida=()=>{const l=(window.tikiOnline&&tikiOnline()?tikiJugadores():[]).filter(p=>p.a.includes(EN)||p.a.includes(ARMADURA)).slice(0,4);return l.length>1?l:null};
+function play(lista,enPartida,dividir){
  cerrarActual&&cerrarActual();
  lista=lista||[{n:window.tikiName,c:color,a:[...acc.values()].filter(v=>!v.startsWith('Drg:')).concat(etiqueta())}];
  const cv=document.createElement('canvas');cv.width=800;cv.height=450;
  cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:150;background:#10040a';
  $('scare').parentNode.append(cv);let t0,fin=false;
+ const largo=dividir&&!lista.some(j=>j.a.includes(EN))?4000:DUR;
  const cerrar=cerrarActual=()=>{fin=true;cerrarActual=null;cv.remove();if(enPartida)window.tikiIntro=false};
  const FIN=900; // transición: un degradado barre la pantalla y descubre lo de atrás
  if(!enPartida)cv.onclick=()=>{if(t0!=null)t0=Math.min(t0,performance.now()-(DUR-FIN))};
  requestAnimationFrame(function f(now){
   if(fin)return;if(enPartida){if(!on)return cerrar();window.tikiIntro=true}
-  if(!(enPartida&&window.tikiLoading)){t0??=now;const e=now-t0;if(e>=DUR)return cerrar();dibuja(cv.getContext('2d'),Math.max(0,e),lista);
-   const k=ease((e-(DUR-FIN))/FIN);if(k>0){const p=k*160,m=`linear-gradient(160deg,transparent ${p-60}%,#000 ${p}%)`;cv.style.webkitMaskImage=cv.style.maskImage=m;
+  if(!(enPartida&&window.tikiLoading)){t0??=now;const e=now-t0;if(e>=largo)return cerrar();(dividir?dividida:dibuja)(cv.getContext('2d'),Math.max(0,e),lista);
+   const k=ease((e-(largo-FIN))/FIN);if(k>0){const p=k*160,m=`linear-gradient(160deg,transparent ${p-60}%,#000 ${p}%)`;cv.style.webkitMaskImage=cv.style.maskImage=m;
     cv.style.pointerEvents='none'}}
   requestAnimationFrame(f)});
 }
 const enLinea=()=>!!(window.tikiOnline&&tikiOnline()),dragones=()=>(enLinea()?tikiJugadores():[{n:window.tikiName,c:color,a:[...acc]}]).filter(p=>p.a.includes(EN)).slice(0,4);
 const oMs=window.tikiIntroMs;
 window.tikiIntroMs=()=>Math.max(oMs?oMs():0,dragones().length?DUR:0);
-$('go').addEventListener('click',()=>{const l=dragones();if(l.length)play(l,true)});
+$('go').addEventListener('click',()=>{const d=tikiDividida();if(d)return play(d,true,true);const l=dragones();if(l.length)play(l,true)});
 // vestuario: mostrar la prenda al tenerla y recordar si estaba puesta
 window.tikiDragonImg=new Image();tikiDragonImg.src=ICO;
 let puesta=false;
@@ -2960,7 +2980,9 @@ q('[data-x]').onclick=()=>nv.style.display='none';
 const botonNiv=(css,padre)=>{const b=document.createElement('button');b.setAttribute('aria-label','Ver niveles del Dragón Renacentista');b.style.cssText='background:transparent;border:0;padding:0;position:absolute;z-index:5;'+css;const im=new Image();im.src=window.tikiNiveles;im.alt='Niveles';im.style.cssText='width:100%;display:block';b.append(im);b.onclick=()=>{$('menu').append(nv);if(padre)padre.append(nv);abreNiveles()};return b};
 const lista=$('gachaLista'),panel=lista.parentNode;
 panel.append(box);
-box.querySelector('.e').append(botonNiv('left:2%;top:4%;width:12%',box));
+const nvGacha=botonNiv('left:2%;top:4%;width:12%',box);box.querySelector('.e').append(nvGacha);
+// sin botón de niveles mientras se gira (hasta cerrar los premios)
+setInterval(()=>nvGacha.style.display=window.tikiSpinning&&tikiSpinning()?'none':'',50);
 const nvVest=botonNiv('right:2%;bottom:6%;width:15%;display:none',null);$('menu').append(nvVest);
 setInterval(()=>nvVest.style.display=$('menu').dataset.tab=='look'&&$('accs').dataset.ver=='entrada'&&!boton().hidden&&!$('locker').hasAttribute('data-conj')?'':'none',150);
 btn.style.cssText=lista.querySelector('button:has(img)').style.cssText;btn.style.touchAction='none';lista.append(btn);
@@ -2979,7 +3001,7 @@ setInterval(total,1000);
 // al tocar otra pestaña o salir se cierra; mientras gira no se puede
 lista.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b===btn)return;box.style.display='none';marcar(false)},true);
 $('rulVer').onclick=()=>play();
-const girar=(n,costo)=>{if(!tikiGiroDragon(n,costo,box.querySelector('.e'))){$('rulPie').textContent='No tienes suficientes galletas';setTimeout(()=>$('rulPie').textContent=PIE,2000)}};
+const girar=(n,costo)=>{if(tikiGiroDragon(n,costo,box.querySelector('.e'))){if(tikiSpinning())nvGacha.style.display='none'}else{$('rulPie').textContent='No tienes suficientes galletas';setTimeout(()=>$('rulPie').textContent=PIE,2000)}};
 $('rul1').onclick=()=>girar(1,10);$('rul10').onclick=()=>girar(10,100);
 })();
 </script>
@@ -3071,7 +3093,15 @@ const pon=(el,html)=>{if(el.dataset.h!==html){el.dataset.h=html;el.innerHTML=htm
 function refresca(){
  pon(modo,`${elegido('modos')} ▾<small>${elegido('mapas')} · ${elegido('difs')}</small>`);
  const otros=((window.tikiLobby&&tikiLobby())||[]).filter(j=>!j.yo);
- huecos.forEach((b,i)=>{const n=otros[i]?.n;const t=n?String(n).slice(0,1).toUpperCase():'+';if(b.textContent!==t){b.textContent=t;b.title=n||'Invitar amigos';b.setAttribute('aria-label',b.title)}});
+ // primero quienes están en tu sala; luego los demás amigos (en línea, en partida, offline)
+ const amigos=window.tikiAmigos?tikiAmigos():[],orden={linea:0,partida:1,off:2};
+ const fila=[...otros.map(j=>({n:j.n,...amigos.find(a=>a.id==j.id)})),
+  ...amigos.filter(a=>!otros.some(j=>j.id==a.id)).sort((x,y)=>orden[x.e]-orden[y.e])];
+ huecos.forEach((b,i)=>{const a=fila[i],clave=a?[a.n,a.txt].join('|'):'+';if(b.dataset.h===clave)return;b.dataset.h=clave;
+  b.title=a?a.n+(a.txt?' · '+a.txt:''):'Invitar amigos';b.setAttribute('aria-label',b.title);
+  b.style.width=a?'52px':'';b.style.borderColor=a?.color||'';
+  b.textContent=a?String(a.n).slice(0,1).toUpperCase():'+';
+  if(a?.txt){const t=document.createElement('small');t.textContent='● '+a.txt;t.style.cssText='display:block;font:800 8px system-ui;white-space:nowrap;color:'+a.color;b.append(t)}});
 }
 refresca();setInterval(refresca,400);
 })();
