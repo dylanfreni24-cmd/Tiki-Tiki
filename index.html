@@ -677,7 +677,8 @@ function apply(){
 async function push(){
  try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}
  if(!user||!ready)return;
- try{await fb.setDoc(fb.ref(user.uid),data);show()}catch(e){console.error(e);show('No se pudo guardar en la nube')}
+ try{await fb.setDoc(fb.ref(user.uid),JSON.parse(JSON.stringify(data)));show()} // Firestore rechaza campos vacíos (undefined)
+ catch(e){console.error(e);show('No se pudo guardar en la nube')}
 }
 function capture(){Object.assign(data,{color,acc:[...acc],dif,t:Date.now()});push();show()}
 
