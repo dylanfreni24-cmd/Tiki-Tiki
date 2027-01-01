@@ -2631,7 +2631,7 @@ function prenda(c,n){
  tc.setTransform(1,0,0,1,0,0);tc.clearRect(0,0,600,600);tc.setTransform(2,0,0,2,300,300);
  tc.save();tc.lineWidth=3;tc.strokeStyle='#12061f';
  if(n=='Alas'){tc.strokeStyle='#3b1a63';tc.fillStyle='#e8f7ff';for(const k of[-1,1]){tc.beginPath();[[36,-8],[64,-36],[60,-12],[66,4],[54,6],[56,22],[36,14]].forEach(([x,y],i)=>i?tc.lineTo(k*x,y):tc.moveTo(k*x,y));tc.closePath();tc.fill();tc.stroke()}}
- else if(n=='Hacha aloha')tikiHacha(tc,tikiHachaNv()+(tikiHachaNv()>2?tikiHachaColor():0),-31.2,-55,62.4,110);
+ else if(n=='Hacha aloha')tikiHacha(tc,Math.min(3,tikiHachaNv())+(tikiHachaNv()>2?tikiHachaColor():0),-31.2,-55,62.4,110);
  else if(n=='Martillo')tc.drawImage(MARTILLO,-30,-41,60,82);
  else if(n=='Entrada Freni')window.tikiCorazon&&tikiCorazon(tc,0,0,60);
  else if(n=='Entrada bombón')tikiBombonIcono(tc);
@@ -2653,8 +2653,9 @@ function prenda(c,n){
 }
 window.tikiPrenda=prenda;
 function fotos(){const old=[...acc];
- for(const b of items){acc.clear();acc.add(b.dataset.n);prenda(b.firstElementChild.getContext('2d'),b.dataset.n)}
- acc.clear();old.forEach(n=>acc.add(n))}
+ // si una miniatura falla, las demás se dibujan igual y la ropa puesta no se pierde
+ try{for(const b of items){acc.clear();acc.add(b.dataset.n);try{prenda(b.firstElementChild.getContext('2d'),b.dataset.n)}catch(e){console.error(e)}}}
+ finally{acc.clear();old.forEach(n=>acc.add(n))}}
 for(const b of items){const n=b.textContent,k=parte(n),cv=document.createElement('canvas');cv.width=cv.height=160;
  b.dataset.n=n;b.dataset.s=k;b.prepend(cv);
  const toggle=b.onclick;
@@ -5506,7 +5507,7 @@ const bPoses=['Una mano','Dos manos','Arrodillado'].map((n,i)=>{const b=el('butt
   b.onclick=()=>{d().hachaPose=i;marca();tikiWallet.save();pinta()};return b});
 const pintaPoses=()=>bPoses.forEach((b,i)=>{const v=(d().hachaPose||0)==i;b.style.background=v?'#c0461a':'#0006';b.style.borderColor=v?'#ffd23f':'#ffffff55';b.setAttribute('aria-pressed',v)});
 const pinta=()=>pintaPoses()||bolas.forEach((b,i)=>{b.style.borderColor=i==tikiHachaColor()?'#fff':'#ffffff55';b.style.boxShadow=i==tikiHachaColor()?'0 0 10px '+COLORES[i][1]:'none';b.setAttribute('aria-pressed',i==tikiHachaColor())});
-const miniatura=()=>{const m=document.querySelector('#accs button[data-n="Hacha aloha"] canvas');if(m&&window.tikiPrenda){const a=[...acc];acc.clear();acc.add(N);tikiPrenda(m.getContext('2d'),N);acc.clear();a.forEach(v=>acc.add(v))}};
+const miniatura=()=>{const m=document.querySelector('#accs button[data-n="Hacha aloha"] canvas');if(m&&window.tikiPrenda){const a=[...acc];acc.clear();acc.add(N);try{tikiPrenda(m.getContext('2d'),N)}finally{acc.clear();a.forEach(v=>acc.add(v))}}};
 function pick(i){sel=i;t0=0;paleta.style.display=i>1?'flex':'none';poses.style.display=i==3?'flex':'none';pinta();titulo.textContent=LV[i][1];desc.textContent=LV[i][2];hex.forEach((h,j)=>h.style.background=j==i?'linear-gradient(#ffd23f,#c0461a)':'#ffffff22')}
 const mia=()=>(d().items||[]).includes(N);
 // precio en galletas de fuego (rojas) de cada nivel; se compran en orden
