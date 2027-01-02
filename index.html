@@ -679,6 +679,18 @@ joy.onpointerdown=e=>{if(e.pointerType=='touch')return;e.preventDefault();pid=e.
 joy.onpointermove=e=>{if(e.pointerType!='touch'&&e.pointerId===pid)stick(e)};
 joy.onpointerup=joy.onpointercancel=e=>{if(e.pointerType!='touch')sueltaJoy()};
 let tid=null;
+// jugando, el navegador no interpreta gestos sobre los controles (igual que la prueba de dedos)
+for(const ev of['touchstart','touchmove'])addEventListener(ev,e=>{if(on&&e.cancelable&&e.target.closest?.('#c,#joy,#exRun,#exSlide,#exAtacar'))e.preventDefault()},{capture:true,passive:false});
+// medidor de dedos: solo aparece si se abre el juego con ?dedos al final del enlace
+if(location.search.includes('dedos')){
+ const m=document.createElement('div');let n=0,c=0,f=0,fps=0;
+ m.style.cssText='position:fixed;left:40%;top:40%;z-index:9999;pointer-events:none;background:#000c;color:#39ff14;font:700 14px monospace;padding:6px';
+ document.body.append(m);
+ for(const ev of['touchstart','touchmove','touchend','touchcancel'])addEventListener(ev,e=>{n=e.touches.length;if(ev=='touchcancel')c++},{capture:true,passive:true});
+ const cuenta=()=>{f++;requestAnimationFrame(cuenta)};cuenta();
+ setInterval(()=>{fps=f*2;f=0},500);
+ setInterval(()=>m.textContent='Dedos '+n+' · Cortados '+c+' · FPS '+fps,100);
+}
 // joystick flotante: aparece donde toques en la mitad izquierda (la derecha mueve la cámara)
 const vertical=()=>matchMedia('(orientation:portrait)').matches;
 const izquierda=p=>vertical()?p.clientY<innerHeight/2:p.clientX<innerWidth/2;
