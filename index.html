@@ -670,9 +670,15 @@ cv.onpointerup=cv.onpointercancel=()=>lid=null;
 function stick(e){const r=joy.getBoundingClientRect();let x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
  if(matchMedia('(orientation:portrait)').matches)[x,y]=[y,-x];
  const l=Math.hypot(x,y),k=l>45?45/l:1;x*=k;y*=k;J.x=x/45;J.y=y/45;$('knob').style.transform=`translate(${x}px,${y}px)`;}
-joy.onpointerdown=e=>{e.preventDefault();pid=e.pointerId;joy.setPointerCapture(pid);stick(e)};
-joy.onpointermove=e=>{if(e.pointerId===pid)stick(e)};
-joy.onpointerup=joy.onpointercancel=()=>{pid=null;J.x=J.y=0;$('knob').style.transform=''};
+// joystick: en pantallas táctiles sigue su propio dedo, sin depender de los otros toques
+const sueltaJoy=()=>{pid=null;J.x=J.y=0;$('knob').style.transform=''};
+joy.onpointerdown=e=>{if(e.pointerType=='touch')return;e.preventDefault();pid=e.pointerId;joy.setPointerCapture(pid);stick(e)};
+joy.onpointermove=e=>{if(e.pointerType!='touch'&&e.pointerId===pid)stick(e)};
+joy.onpointerup=joy.onpointercancel=e=>{if(e.pointerType!='touch')sueltaJoy()};
+let tid=null;
+joy.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];tid=t.identifier;stick(t)},{passive:false});
+joy.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===tid)stick(t)},{passive:false});
+for(const ev of['touchend','touchcancel'])joy.addEventListener(ev,e=>{for(const t of e.changedTouches)if(t.identifier===tid){tid=null;sueltaJoy()}});
 preview();
 const KM={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'up',ArrowDown:'dn'};onkeydown=e=>K[KM[e.key]]=1;onkeyup=e=>K[KM[e.key]]=0;
 </script><script>
