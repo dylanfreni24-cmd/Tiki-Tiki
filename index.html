@@ -105,7 +105,7 @@ function newMaze(){const g=Array.from({length:21},()=>Array(21).fill('#')),D=[[1
  for(let i=0;i<32&&walls.length;i++){const[x,y]=walls.splice(Math.random()*walls.length|0,1)[0];g[y][x]=' ';}
  M=g.map(f=>f.join(''));}
 // celdas libres con su distancia caminando desde la salida
-function cells(){const[ix,iy]=isla()?[19,37]:[1,1],q=[{x:ix,y:iy,d:0}],seen=new Set([ix+','+iy]);
+function cells(){const[ix,iy]=isla()?[19,31]:[1,1],q=[{x:ix,y:iy,d:0}],seen=new Set([ix+','+iy]);
  for(const c of q)for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const x=c.x+a,y=c.y+b;if(M[y][x]==' '&&!seen.has(x+','+y)){seen.add(x+','+y);q.push({x,y,d:c.d+1})}}
  return q.filter(c=>c.x%2&&c.y%2);}
 const $=id=>document.getElementById(id),cv=$('c'),g=$('hands').getContext('2d'),W=360,H=180,J={x:0,y:0},K={};let pitch=0;
@@ -158,13 +158,13 @@ const avance=()=>isla()?Math.min(2,SV.t/60):3-keys.length;
 // en tierra: a menos de d casillas del centro; el volcán ocupa 3×3
 const enIsla=(x,y,d)=>Math.hypot(x-20,y-20)<=d,esVolcan=(x,y)=>Math.abs(x-20)<2&&Math.abs(y-19)<2;
 function newIsla(){
- const g=Array.from({length:41},()=>Array(41).fill('#')),D=[[1,0],[-1,0],[0,1],[0,-1]],vale=(x,y)=>x>0&&y>0&&x<40&&y<40&&enIsla(x,y,19)&&!esVolcan(x,y);
- g[37][19]=' ';const st=[[19,37]];
+ const g=Array.from({length:41},()=>Array(41).fill('#')),D=[[1,0],[-1,0],[0,1],[0,-1]],vale=(x,y)=>x>0&&y>0&&x<40&&y<40&&enIsla(x,y,13)&&!esVolcan(x,y);
+ g[31][19]=' ';const st=[[19,31]];
  while(st.length){const[x,y]=st[st.length-1],o=D.filter(([a,b])=>vale(x+a*2,y+b*2)&&g[y+b*2][x+a*2]=='#');
   if(!o.length){st.pop();continue}const[a,b]=rnd(o);g[y+b][x+a]=g[y+b*2][x+a*2]=' ';st.push([x+a*2,y+b*2]);}
  // quita más de la mitad de las paredes que sobran: laberinto, pero muy abierto
  const sobran=[];for(let y=1;y<40;y++)for(let x=1;x<40;x++)if((x+y)%2&&g[y][x]=='#'&&!esVolcan(x,y)){const[a,b]=x%2?[0,1]:[1,0];if(g[y-b][x-a]==' '&&g[y+b][x+a]==' ')sobran.push([x,y])}
- for(let n=Math.round(sobran.length*.55);n>0;n--){const[x,y]=sobran.splice(Math.random()*sobran.length|0,1)[0];g[y][x]=' ';}
+ for(let n=Math.round(sobran.length*.8);n>0;n--){const[x,y]=sobran.splice(Math.random()*sobran.length|0,1)[0];g[y][x]=' ';}
  M=g.map(f=>f.join(''));}
 let dif='Normal';
 for(const name in DIFS){const b=document.createElement('button');b.textContent=name;if(name==dif)b.className='sel';b.setAttribute('aria-pressed',name==dif);
@@ -178,9 +178,9 @@ const VIDAS={'Fácil':1,'Normal':2,'Difícil':3,'Extreme':6,'Supervivencia':1},c
 let vidas=1,todas=[],ESP=false; // ESP: sin vidas en línea, mirando la partida
 let P,A,E,keys,on=false,last,ac,near=0,beat=0,nt=0,msg='',mt=0;
 function reset(){window.tikiMarteReset&&tikiMarteReset();ESP=false;$('hands').style.display='';exReset();vidas=VIDAS[dif];P={x:1.5,y:1.5};A=0;pitch=0;
-SV.t=0;SV.solo=0;if(isla()){P={x:19.5,y:37.5};A=-Math.PI/2;newIsla()}else newMaze();const all=cells(),used=[isla()?{x:19,y:37}:{x:1,y:1}];
+SV.t=0;SV.solo=0;if(isla()){P={x:19.5,y:31.5};A=-Math.PI/2;newIsla()}else newMaze();const all=cells(),used=[isla()?{x:19,y:31}:{x:1,y:1}];
 const pick=(min,sep)=>{for(;;sep--,min--){const o=all.filter(c=>c.d>=min&&used.every(u=>Math.abs(u.x-c.x)+Math.abs(u.y-c.y)>=Math.max(2,sep)));if(o.length){const c=rnd(o);used.push(c);return c}}};
-door0=isla()?{x:19,y:37}:pick(26,2);
+door0=isla()?{x:19,y:31}:pick(26,2);
 keys=(isla()?[]:[0,1,2]).map(()=>{const c=pick(10,8);return{x:c.x+.5,y:c.y+.5}});
 // solo "El que ve": uno en el laberinto, varios en Supervivencia
 E=Array.from({length:isla()?0:DIFS[dif].n},(_,i)=>{const c=pick(10,3),x=c.x+.5,y=c.y+.5;return{x,y,f:dif=='Extreme'?-3-i%7:i%2?-2:-1,tx:x,ty:y,px:x,py:y,w:99}});
@@ -3482,7 +3482,7 @@ const volcanica=lienzo(64,64,x=>{x.fillStyle='#2e2320';x.fillRect(0,0,64,64);
 const tropico=lienzo(16,256,x=>{const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#4a3b52');g.addColorStop(.28,'#e8894a');g.addColorStop(.45,'#8fd8ee');g.addColorStop(1,'#8fd8ee');x.fillStyle=g;x.fillRect(0,0,16,256)});
 const lam=c=>new T.MeshLambertMaterial({color:c}),brillo=c=>new T.MeshBasicMaterial({color:c,fog:false});
 const M_={muro:new T.MeshPhongMaterial({map:volcanica,bumpMap:volcanica,bumpScale:.05,shininess:10,specular:0x222222}),mar:new T.MeshLambertMaterial({map:mar}),playa:new T.MeshLambertMaterial({map:playa}),madera:lam('#8a5a32'),hoja:lam('#2f9a48'),coco:lam('#5a3418'),roca:lam('#6b625e'),monte:lam('#6a4436'),lava:brillo('#ff6a14'),humo:lam('#4d4248'),flor:brillo('#ff4f6d')};
-const G_={muro:new T.BoxGeometry(1,1,1),musgo:new T.BoxGeometry(1.02,.1,1.02),mar:new T.PlaneGeometry(120,120),playa:new T.CircleGeometry(19.7,96),tronco:new T.CylinderGeometry(.08,.14,.4,7),hoja:new T.ConeGeometry(.14,.8,4),bola:new T.SphereGeometry(.09,8,6),roca:new T.DodecahedronGeometry(.55),monte:new T.CylinderGeometry(.45,1.6,2.8,18,1,true),crater:new T.CircleGeometry(.45,18),rio:new T.BoxGeometry(.13,3.2,.05),humo:new T.SphereGeometry(.45,9,7)};
+const G_={muro:new T.BoxGeometry(1,1,1),musgo:new T.BoxGeometry(1.02,.1,1.02),mar:new T.PlaneGeometry(120,120),playa:new T.CircleGeometry(13.7,96),tronco:new T.CylinderGeometry(.08,.14,.4,7),hoja:new T.ConeGeometry(.14,.8,4),bola:new T.SphereGeometry(.09,8,6),roca:new T.DodecahedronGeometry(.55),monte:new T.CylinderGeometry(.45,1.6,2.8,18,1,true),crater:new T.CircleGeometry(.45,18),rio:new T.BoxGeometry(.13,3.2,.05),humo:new T.SphereGeometry(.45,9,7)};
 function pon(geo,m,x,y,z,padre){const o=new T.Mesh(geo,m);o.position.set(x,y,z);(padre||maze).add(o);return o}
 function palmera(x,z,giro){
  for(let i=0;i<4;i++)pon(G_.tronco,M_.madera,x+i*i*.012,.2+i*.38,z).rotation.z=-i*.05;
@@ -3550,18 +3550,18 @@ function armarIsla(){
  // paredes del laberinto: piedra volcánica con musgo
  const muros=[],setos=[],o=new T.Object3D();
  M.forEach((fila,z)=>[...fila].forEach((v,x)=>{if(v!='#')return;
-  if(!enIsla(x,z,18.3)||esVolcan(x,z)){ // borde: solo las casillas que tocan un camino
+  if(!enIsla(x,z,12.3)||esVolcan(x,z)){ // borde: solo las casillas que tocan un camino
    if([-1,0,1].some(b=>[-1,0,1].some(a=>M[z+b]?.[x+a]==' ')))setos.push([x+.5,z+.5]);return}
   muros.push([x+.5,z+.5]);
   if((x*7+z*3)%5==0)pon(G_.bola,M_.flor,x+.5,1.13,z+.5)}));
  for(const[geo,m,y,lista]of[[G_.muro,M_.muro,.5,muros],[G_.musgo,M_.hoja,1.04,muros],[G_.muro,M_seto,.5,setos]]){const im=new T.InstancedMesh(geo,m,lista.length);im.frustumCulled=false;
   lista.forEach(([x,z],i)=>{o.position.set(x,y,z);o.updateMatrix();im.setMatrixAt(i,o.matrix)});maze.add(im)}
  // palmeras en la orilla y rocas en el mar
- for(let i=0;i<28;i++){const a=i*Math.PI/14+.1,x=20.5+Math.cos(a)*19.5,z=20.5+Math.sin(a)*19.5;
+ for(let i=0;i<28;i++){const a=i*Math.PI/14+.1,x=20.5+Math.cos(a)*13.5,z=20.5+Math.sin(a)*13.5;
   if(M[z|0][x|0]!='#')continue;
   if(i%3)palmera(x,z,i);else if([-1,0,1].every(b=>[-1,0,1].every(a=>M[(z|0)+b]?.[(x|0)+a]!=' ')))pon(G_.roca,M_.roca,x,.2,z).scale.set(1,.75,.9)}
  // flores sueltas, solo adorno
- for(let i=0;i<200;i++){const a=i*2.4,r=2.8+(i*37%161)/10;pon(G_.bola,M_.flor,20.5+Math.cos(a)*r,.02,20.5+Math.sin(a)*r).scale.set(.6,.3,.6)}
+ for(let i=0;i<200;i++){const a=i*2.4,r=2.8+(i*37%105)/10;pon(G_.bola,M_.flor,20.5+Math.cos(a)*r,.02,20.5+Math.sin(a)*r).scale.set(.6,.3,.6)}
 }
 // ---- Relieve y textura de los mapas ----
 {const relieve=(tx,pared,fuerza)=>{const S=512,o=tx.image,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
@@ -5741,14 +5741,17 @@ setInterval(()=>{
 (()=>{
 const VIDA=6,GOLPES=3,RECARGA=15;
 let st;
-const nuevo=()=>st={golpes:GOLPES,recarga:0,pausa:0,inmune:2,mordidas:0,jug:0,dadosM:{},dadosP:{},recibidoM:{},envio:0};
+const nuevo=()=>st={golpes:GOLPES,recarga:0,pausa:0,inmune:2,mordidas:0,jug:0,cura:0,dadosM:{},dadosP:{},recibidoM:{},envio:0};
 nuevo();window.tikiMarteReset=nuevo;
-const miVida=()=>Math.max(0,VIDA-st.mordidas-st.jug);
+const miVida=()=>Math.max(0,VIDA-st.mordidas-st.jug+(st.cura||0));
 window.tikiHp=miVida;window.tikiVida=()=>`${ico()}  `;
 const red=()=>window.tikiRed&&tikiRed();
 const kat=()=>!!(window.tikiKatana&&tikiKatana()),ico=()=>kat()?'🗡️':acc.has('Hacha aloha')?'🪓':acc.has('Puños muda muda')?'👊':'🔨';
 // con la katana, cada eliminación muestra el anuncio de escape del Samurái del Ayer
-const baja=(v,d)=>{if(window.tikiWallet){tikiWallet.data.evK=(tikiWallet.data.evK||0)+1;tikiWallet.save()} // misión del evento
+const baja=(v,d)=>{
+ // cada eliminación devuelve 3 barras de vida (sin pasar del máximo)
+ if(!ESP&&miVida()>0){st.cura=Math.min(st.mordidas+st.jug,st.cura+3);st.envio=0}
+ if(window.tikiWallet){tikiWallet.data.evK=(tikiWallet.data.evK||0)+1;tikiWallet.save()} // misión del evento
  if(d&&!kat()&&window.tikiEfecto){if(acc.has('Hacha aloha')&&tikiHachaPagado()>=5)tikiEfecto.baja('volcan',d.x,d.y,E.includes(d)?{img:ES[E.indexOf(d)]?.material.map?.image}:d,tikiHachaColor());else if(acc.has('Puños muda muda')&&window.tikiPu?.nivel()>=5)tikiEfecto.baja('punos',d.x,d.y,E.includes(d)?{img:ES[E.indexOf(d)]?.material.map?.image}:d)}if(kat()&&d&&window.tikiCorteFuego)tikiCorteFuego(d.x,d.y);if(kat()&&window.tikiAnuncio)tikiAnuncio(`${window.tikiName||'Jugador'} Ha eliminado a ${v}`,'baja');else if(acc.has('Evo:hacha')&&acc.has('Hacha aloha')&&window.tikiAnuncio)tikiAnuncio(`${window.tikiName||'Jugador'} ha eliminado a ${v}`,'hacha');else if(acc.has('Puños muda muda')&&window.tikiAnuncio)tikiAnuncio(`${window.tikiName||'Jugador'} ha eliminado a ${v}`,'punos')};
 const aviso=m=>{msg=m;mt=performance.now()+1200};
 const manda=n=>n&&n.manda({g:n.ronda,hp:miVida(),m:st.dadosM,p:st.dadosP});
