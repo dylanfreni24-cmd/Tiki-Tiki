@@ -757,7 +757,7 @@ async function init(){
   const[A,au,fs]=await Promise.all(['app','auth','firestore'].map(n=>import(u+n+'.js')));
   const app=A.initializeApp(FIREBASE_CONFIG),auth=au.getAuth(app),db=fs.getFirestore(app);
   fb={setDoc:fs.setDoc,getDoc:fs.getDoc,ref:id=>fs.doc(db,'users',id)};
-  btn.onclick=()=>user?au.signOut(auth):au.signInWithPopup(auth,new au.GoogleAuthProvider()).catch(e=>{console.error(e);show('No se pudo iniciar sesión')});
+  btn.onclick=()=>user?au.signOut(auth):au.signInWithPopup(auth,new au.GoogleAuthProvider()).catch(e=>{console.error(e);show('No se pudo iniciar sesión: '+e.code)});
   au.onAuthStateChanged(auth,async x=>{
    user=x;ready=false;btn.textContent=x?'Cerrar sesión':'Entrar con Google';show();
    if(!x)return;
