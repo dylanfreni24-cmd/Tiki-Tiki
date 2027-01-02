@@ -727,6 +727,7 @@ function merge(local,cloud){
  const nm=(local.cambios||0)>(cloud.cambios||0)?local:cloud;out.nombre=nm.nombre;out.cambios=nm.cambios||0;
   out.samNivel=Math.max(local.samNivel||0,cloud.samNivel||0);
   out.regaloG=Math.max(local.regaloG||0,cloud.regaloG||0);
+  out.regaloF=Math.max(local.regaloF||0,cloud.regaloF||0);
   out.evG=Math.max(local.evG||0,cloud.evG||0);out.evK=Math.max(local.evK||0,cloud.evK||0);out.evTiki=!!(local.evTiki||cloud.evTiki);
   out.hachaPagado=Math.max(local.hachaPagado||0,cloud.hachaPagado||0);
   out.puNv=Math.max(local.puNv||0,cloud.puNv||0);
@@ -777,6 +778,10 @@ setInterval(()=>{if(!user||!ready||on)return;const z=window.tikiBuzon||{};
 setInterval(()=>{const g=window.tikiRegaloG;if(!g||!user||!ready||user.uid!==g.id||on)return;
  const n=Math.floor(g.n)-(data.regaloG||0);if(!(n>0&&n<Infinity))return;
  data.galletas=(data.galletas||0)+n;data.regaloG=Math.floor(g.n);capture();tikiRegalo(n+' galletas')},2000);
+// galletas de fuego: regalos/<uid>/fuego, igual que las galletas (es el TOTAL regalado)
+setInterval(()=>{const g=window.tikiRegaloF;if(!g||!user||!ready||user.uid!==g.id||on)return;
+ const n=Math.floor(g.n)-(data.regaloF||0);if(!(n>0&&n<Infinity))return;
+ data.fuego=(data.fuego||0)+n;data.regaloF=Math.floor(g.n);capture();tikiRegalo(n+' galletas de fuego')},2000);
 window.tikiWallet={get data(){return data},save:()=>capture(),add:n=>{data.galletas+=n;capture()},apply};
 apply();show();
 for(const id of['cols','accs','difs'])$(id).addEventListener('click',e=>{if(e.isTrusted&&e.target.tagName=='BUTTON')capture()});
@@ -1364,6 +1369,7 @@ setInterval(async()=>{
  offs.push(fdb.onValue(at('regalos/'+id+'/freni'),x=>tikiPonFreni(x.val()),console.error));
   offs.push(fdb.onValue(at('regalos/'+id+'/plata'),x=>window.tikiPonPlata?.(x.val()),console.error));
   offs.push(fdb.onValue(at('regalos/'+id+'/galletas'),x=>{window.tikiRegaloG={id,n:Number(x.val())||0}},console.error));
+ offs.push(fdb.onValue(at('regalos/'+id+'/fuego'),x=>{window.tikiRegaloF={id,n:Number(x.val())||0}},console.error));
   offs.push(fdb.onValue(at('regalos/'+id+'/brandon'),x=>{window.tikiBrandon=x.val()===true},console.error));
  offs.push(fdb.onValue(at('amigos/'+id),x=>{friends=x.val()||{};if(panel.style.display!='none')list()}));
  offs.push(fdb.onValue(at('inv/'+id),x=>{
