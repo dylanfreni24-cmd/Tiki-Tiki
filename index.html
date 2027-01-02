@@ -663,22 +663,35 @@ near=0;$('menu').style.display='none';reset();on=true;nt=0;tikiShowLoad();last=p
 const joy=$('joy');
 for(const ev of['pointerdown','touchend','keydown'])addEventListener(ev,()=>{if(ac&&ac.state!='running')ac.resume()},true);let pid=null;
 let lid=null,lx=0,ly=0;
-cv.onpointerdown=e=>{if(lid===null){lid=e.pointerId;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(lid)}};
+cv.onpointerdown=e=>{if(e.pointerType=='touch'&&izquierda(e))return;if(lid===null){lid=e.pointerId;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(lid)}};
 cv.onpointermove=e=>{if(e.pointerId!==lid)return;let x=e.clientX-lx,y=e.clientY-ly;lx=e.clientX;ly=e.clientY;if(matchMedia('(orientation:portrait)').matches)[x,y]=[y,-x];
  const k=window.tikiSens||1;A+=x*.008*k;pitch=Math.max(-.6,Math.min(.6,pitch-y*.005*k));};
 cv.onpointerup=cv.onpointercancel=()=>lid=null;
 function stick(e){const r=joy.getBoundingClientRect();let x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
  if(matchMedia('(orientation:portrait)').matches)[x,y]=[y,-x];
  const l=Math.hypot(x,y),k=l>45?45/l:1;x*=k;y*=k;J.x=x/45;J.y=y/45;$('knob').style.transform=`translate(${x}px,${y}px)`;}
+// pantalla completa al tocar (oculta las barras del celular)
+addEventListener('click',()=>{const r=document.documentElement;
+ if(matchMedia('(pointer:coarse)').matches&&!document.fullscreenElement&&r.requestFullscreen)r.requestFullscreen({navigationUI:'hide'}).catch(()=>{})},true);
 // joystick: en pantallas táctiles sigue su propio dedo, sin depender de los otros toques
 const sueltaJoy=()=>{pid=null;J.x=J.y=0;$('knob').style.transform=''};
 joy.onpointerdown=e=>{if(e.pointerType=='touch')return;e.preventDefault();pid=e.pointerId;joy.setPointerCapture(pid);stick(e)};
 joy.onpointermove=e=>{if(e.pointerType!='touch'&&e.pointerId===pid)stick(e)};
 joy.onpointerup=joy.onpointercancel=e=>{if(e.pointerType!='touch')sueltaJoy()};
 let tid=null;
-joy.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];tid=t.identifier;stick(t)},{passive:false});
-joy.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===tid)stick(t)},{passive:false});
-for(const ev of['touchend','touchcancel'])joy.addEventListener(ev,e=>{for(const t of e.changedTouches)if(t.identifier===tid){tid=null;sueltaJoy()}});
+// joystick flotante: aparece donde toques en la mitad izquierda (la derecha mueve la cámara)
+const vertical=()=>matchMedia('(orientation:portrait)').matches;
+const izquierda=p=>vertical()?p.clientY<innerHeight/2:p.clientX<innerWidth/2;
+for(const el of[joy,cv]){
+ el.addEventListener('touchstart',e=>{for(const t of e.changedTouches){
+  if(tid!==null||(el===cv&&!izquierda(t)))continue;
+  e.preventDefault();tid=t.identifier;
+  if(el===cv){joy.style.translate='';const r=joy.getBoundingClientRect();let x=t.clientX-r.left-r.width/2,y=t.clientY-r.top-r.height/2;
+   if(vertical())[x,y]=[y,-x];joy.style.translate=`${x}px ${y}px`}
+  stick(t)}},{passive:false});
+ el.addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(t.identifier===tid){e.preventDefault();stick(t)}},{passive:false});
+ for(const ev of['touchend','touchcancel'])el.addEventListener(ev,e=>{for(const t of e.changedTouches)if(t.identifier===tid){tid=null;joy.style.translate='';sueltaJoy()}});
+}
 preview();
 const KM={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'up',ArrowDown:'dn'};onkeydown=e=>K[KM[e.key]]=1;onkeyup=e=>K[KM[e.key]]=0;
 </script><script>
